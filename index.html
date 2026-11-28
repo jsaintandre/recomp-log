@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Recomp Training Log</title>
-<meta name="description" content="Per-set workout checklist for the Day A, B, C recomp program.">
+<meta name="description" content="Per-set workout checklist for your training programs.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#ECEFEA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0E1318" media="(prefers-color-scheme: dark)">
@@ -139,6 +139,12 @@ svg { display: block; }
 @media (max-width: 359px) { #saveText { display: none; } .sync { padding: 0 9px; } }
 
 .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 6px; }
+.tabs-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.tabs-5 .tab { padding: 9px 7px 8px; }
+.tabs-5 .tab-big { font-size: 23px; }
+.tabs-5 .tab-c .tab-big { font-size: 23px; line-height: .86; padding-top: 0; }
+.tabs-5 .tab-next { top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); font-size: 0; }
+.tabs-5 .tab.is-active .tab-next { background: var(--accent-inv); }
 .tab { position: relative; display: grid; align-content: start; justify-items: start; gap: 3px; min-height: 58px; padding: 9px 10px 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--rule); text-align: left; transition: background .15s, color .15s; }
 .tab-big { font-family: var(--f-display); font-weight: 800; font-size: 27px; line-height: .86; }
 .tab-c .tab-big { font-size: 22px; line-height: 1; padding-top: 2px; }
@@ -365,6 +371,18 @@ svg { display: block; }
 .empty h3 { font-family: var(--f-display); font-weight: 800; font-size: 22px; text-transform: uppercase; }
 .empty p { margin-top: 6px; color: var(--muted); font-size: 14.5px; line-height: 1.5; max-width: 60ch; }
 
+/* Programs and easy days */
+.pick { width: 100%; text-align: left; }
+.radio { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; }
+.pick.is-on .radio { border-color: var(--accent); }
+.pick.is-on .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.chip { height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--surface); font-weight: 600; font-size: 14px; }
+.chip.is-on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.mk-plan { background: transparent; color: var(--faint); box-shadow: inset 0 0 0 1.5px var(--rule-strong); }
+.mk-plan svg { width: 12px; height: 12px; }
+.badge-sm { font-size: 18px; }
+
 /* Body check-ins */
 .body-sec { margin-top: 14px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px; min-height: 40px; }
@@ -469,14 +487,45 @@ svg { display: block; }
 'use strict';
 
 /* ---------- Program ---------- */
-var APP_VERSION = '1.1';
-var DAYS = ['A', 'B', 'C'];
-var TABS = ['A', 'B', 'C', 'cardio'];
-var DAY_META = {
-  A: { title: 'Squat focus', short: 'Squat' },
-  B: { title: 'Hinge & press', short: 'Hinge' },
-  C: { title: 'Volume & pump', short: 'Volume' }
+var APP_VERSION = '1.2';
+/* Programs. Each one owns its own workout days; the active one sets the tabs.
+   Exercise ids are shared where the lift is the same, so a squat logged in one
+   program carries its weight and history into the other. */
+var PROGRAMS = {
+  recomp: {
+    name: 'Recomp A, B, C',
+    blurb: 'Three full-body lifts a week plus 12-3-30 incline walks on the off days.',
+    days: [
+      { k: 'A', label: 'Day A', tab: 'A', sub: 'Squat', mk: 'A', title: 'Squat focus' },
+      { k: 'B', label: 'Day B', tab: 'B', sub: 'Hinge', mk: 'B', title: 'Hinge & press' },
+      { k: 'C', label: 'Day C', tab: 'C', sub: 'Volume', mk: 'C', title: 'Volume & pump' }
+    ],
+    liftGoal: 3, liftWin: 2, cardioGoal: 3, easy: false,
+    trends: [['a1', 'Squat'], ['b1', 'Deadlift'], ['a2', 'DB bench'], ['b2', 'Overhead press']],
+    foot: 'Rotate A, B, C with a rest day between lifts. 12-3-30 on the off days and 8–10k steps every day.'
+  },
+  lifetime: {
+    name: 'Life Time 4-day',
+    blurb: 'Upper and lower strength days Mon, Tue, Thu and Fri, easy cardio Wed and Sat, recovery Sunday.',
+    days: [
+      { k: 'U1', label: 'Mon', tab: 'Mon', sub: 'Upper', mk: 'U', title: 'Upper strength' },
+      { k: 'L1', label: 'Tue', tab: 'Tue', sub: 'Lower', mk: 'L', title: 'Lower strength' },
+      { k: 'U2', label: 'Thu', tab: 'Thu', sub: 'Upper', mk: 'U', title: 'Upper volume' },
+      { k: 'L2', label: 'Fri', tab: 'Fri', sub: 'Lower', mk: 'L', title: 'Lower volume' }
+    ],
+    plan: ['U1', 'L1', 'easy', 'U2', 'L2', 'easy', 'rest'],
+    liftGoal: 4, liftWin: 3, cardioGoal: 2, easy: true,
+    trends: [['lt_bench', 'Bench'], ['a1', 'Squat'], ['b1', 'Deadlift'], ['b2', 'Overhead press']],
+    foot: 'Mon upper, Tue lower, Wed easy cardio and mobility, Thu upper, Fri lower, Sat a class or longer easy cardio, Sun recovery. Missed a day? Just do the next one up. 8–10k steps every day.'
+  }
 };
+var PROGRAM_IDS = ['recomp', 'lifetime'];
+var DAY_META = {}, DAYS = [];
+PROGRAM_IDS.forEach(function (pid) { PROGRAMS[pid].days.forEach(function (d) { d.pid = pid; DAY_META[d.k] = d; DAYS.push(d.k); }); });
+function activeProgram() { return PROGRAMS[S.active] || PROGRAMS.recomp; }
+function activeDays() { return activeProgram().days.map(function (d) { return d.k; }); }
+function tabs() { return activeDays().concat(['cardio']); }
+function dayLabel(k) { return DAY_META[k] ? DAY_META[k].label : 'Day ' + k; }
 var DEFAULT_PROGRAM = {
   A: [
     { id: 'a1', name: 'Back squat', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 10, w0: 205 },
@@ -502,8 +551,55 @@ var DEFAULT_PROGRAM = {
     { id: 'c5', name: 'Face pull', kind: 'machine', sets: 3, min: 15, max: 20, rest: 60, inc: 5, w0: null },
     { id: 'c6', name: 'Triceps rope pushdown', kind: 'machine', sets: 3, min: 10, max: 15, rest: 60, inc: 5, w0: 60 },
     { id: 'c7', name: 'Hanging knee raise', kind: 'bodyweight', sets: 3, min: 10, max: 15, rest: 60, inc: 5, w0: null }
+  ],
+  U1: [
+    { id: 'lt_bench', name: 'Barbell bench press', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 5, w0: 135 },
+    { id: 'a3', name: 'Chest-supported row', kind: 'machine', sets: 3, min: 6, max: 10, rest: 120, inc: 5, w0: 70 },
+    { id: 'b2', name: 'Overhead press (barbell or DB)', kind: 'barbell', sets: 3, min: 6, max: 10, rest: 120, inc: 5, w0: 95 },
+    { id: 'b3', name: 'Lat pulldown', kind: 'machine', sets: 3, min: 8, max: 12, rest: 120, inc: 5, w0: 185 },
+    { id: 'b5', name: 'Incline dumbbell curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 25 },
+    { id: 'c6', name: 'Triceps rope pushdown', kind: 'machine', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 60 }
+  ],
+  L1: [
+    { id: 'a1', name: 'Back squat', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 10, w0: 205 },
+    { id: 'a4', name: 'Romanian deadlift', kind: 'barbell', sets: 3, min: 6, max: 10, rest: 150, inc: 10, w0: 135 },
+    { id: 'b4', name: 'Leg press', kind: 'machine', sets: 2, min: 10, max: 15, rest: 120, inc: 10, w0: 315 },
+    { id: 'c4', name: 'Leg curl', kind: 'machine', sets: 3, min: 10, max: 15, rest: 90, inc: 5, w0: null },
+    { id: 'lt_calf', name: 'Standing calf raise', kind: 'machine', sets: 3, min: 10, max: 15, rest: 60, inc: 10, w0: 100 },
+    { id: 'b6', name: 'Cable crunch', kind: 'machine', sets: 3, min: 10, max: 15, rest: 60, inc: 5, w0: null }
+  ],
+  U2: [
+    { id: 'c2', name: 'Incline dumbbell press', kind: 'dumbbell', sets: 3, min: 8, max: 12, rest: 120, inc: 5, w0: 55 },
+    { id: 'c3', name: 'Seated cable row', kind: 'machine', sets: 3, min: 10, max: 15, rest: 120, inc: 5, w0: 135 },
+    { id: 'lt_npd', name: 'Neutral-grip pulldown', kind: 'machine', sets: 3, min: 10, max: 15, rest: 90, inc: 5, w0: 140 },
+    { id: 'a5', name: 'Lateral raise', kind: 'dumbbell', sets: 3, min: 12, max: 20, rest: 60, inc: 5, w0: 15 },
+    { id: 'c5', name: 'Face pull', kind: 'machine', sets: 2, min: 15, max: 20, rest: 60, inc: 5, w0: null },
+    { id: 'lt_hammer', name: 'Hammer curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 25 }
+  ],
+  L2: [
+    { id: 'b1', name: 'Deadlift (trap bar or conventional)', kind: 'barbell', sets: 3, min: 4, max: 6, rest: 180, inc: 10, w0: 245 },
+    { id: 'c1', name: 'Bulgarian split squat', kind: 'dumbbell', sets: 3, min: 8, max: 12, rest: 120, inc: 5, w0: 25, perSide: true },
+    { id: 'lt_hip', name: 'Hip thrust (barbell or machine)', kind: 'barbell', sets: 3, min: 8, max: 12, rest: 120, inc: 10, w0: 135 },
+    { id: 'lt_legext', name: 'Leg extension', kind: 'machine', sets: 3, min: 10, max: 15, rest: 90, inc: 5, w0: 90 },
+    { id: 'lt_scalf', name: 'Seated calf raise', kind: 'machine', sets: 3, min: 12, max: 20, rest: 60, inc: 10, w0: 70 },
+    { id: 'c7', name: 'Hanging knee raise', kind: 'bodyweight', sets: 3, min: 10, max: 15, rest: 60, inc: 5, w0: null }
   ]
 };
+var ACTIVITIES = {
+  walk: { name: 'Incline walk', help: 'Treadmill at 12% incline and 3.0 mph, hands off the rails.' },
+  bike: { name: 'Bike', help: 'Easy, steady spin. You should be able to talk in full sentences.' },
+  swim: { name: 'Swim', help: 'Easy laps. Rest at the wall whenever you need to.' },
+  'class': { name: 'Class', help: 'Pick one you enjoy. During the first few weeks, keep it moderate and skip anything that leaves you wrecked.' },
+  recovery: { name: 'Recovery', help: 'Pool, sauna or steam, then the stretches below. The timer is optional.' }
+};
+var ACT_IDS = ['walk', 'bike', 'swim', 'class', 'recovery'];
+var MOBILITY = [
+  { k: 'm1', t: '90/90 hip switches, 8 each side' },
+  { k: 'm2', t: 'Couch stretch, 45 sec each side' },
+  { k: 'm3', t: 'Open-book rotations, 10 each side' },
+  { k: 'm4', t: 'World’s greatest stretch, 5 each side' },
+  { k: 'm5', t: 'Dead hang or doorway chest stretch, 30–45 sec' }
+];
 var WARMUP = [
   { k: 'w1', t: '5 min easy bike or row' },
   { k: 'w2', t: 'Leg swings, 10 each direction' },
@@ -514,8 +610,9 @@ var REST_OPTS = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 var INC_OPTS = [2.5, 5, 10];
 var PLATES = [45, 35, 25, 10, 5, 2.5];
 var PLATE_CLASS = { '45': 'p45', '35': 'p35', '25': 'p25', '10': 'p10', '5': 'p5', '2.5': 'p2' };
-var TRENDS = [['a1', 'Squat'], ['b1', 'Deadlift'], ['a2', 'DB bench'], ['b2', 'Overhead press']];
 var CARDIO_MIN = 30;
+var EASY_MAX = 45;
+function cardioMax() { return activeProgram().easy ? EASY_MAX : CARDIO_MIN; }
 var BACKUP_EVERY = 14 * 864e5;
 var LS_KEY = 'recomp-training-log.v1';
 var RAMP_PCTS = [60, 70, 80];
@@ -554,8 +651,8 @@ function isPhone() { var ua = navigator.userAgent || ''; return /iPhone|iPad|iPo
 /* ---------- State ---------- */
 function defaultSettings() { return { autoRest: true, sound: true, vibrate: true, wake: false, deload: false, startDate: '', bar: 45, introSeen: false, lastBackup: 0, ramp: null, rampOffered: false }; }
 function emptyLift() { return { startedAt: null, lastAt: null, sets: {}, warm: {} }; }
-function emptyCardio() { return { startedAt: null, lastAt: null, blocks: [false, false, false] }; }
-function emptyDays() { return { A: emptyLift(), B: emptyLift(), C: emptyLift(), cardio: emptyCardio() }; }
+function emptyCardio(act) { return { startedAt: null, lastAt: null, blocks: [false, false, false], act: ACTIVITIES[act] ? act : 'walk', mob: {} }; }
+function emptyDays() { var o = { cardio: emptyCardio() }; DAYS.forEach(function (d) { o[d] = emptyLift(); }); return o; }
 function normEx(e) {
   var kind = KINDS[e.kind] ? e.kind : 'machine';
   var min = clampInt(e.min, 1, 600, 8);
@@ -568,7 +665,7 @@ function defaultState() {
   DAYS.forEach(function (d) {
     program[d] = DEFAULT_PROGRAM[d].map(function (e) { weights[e.id] = e.w0 == null ? null : e.w0; return normEx(e); });
   });
-  return { v: 1, updatedAt: 0, program: program, weights: weights, days: emptyDays(), settings: defaultSettings() };
+  return { v: 1, updatedAt: 0, active: 'recomp', program: program, weights: weights, days: emptyDays(), settings: defaultSettings() };
 }
 function normalizeState(s) {
   var d = defaultState();
@@ -579,6 +676,7 @@ function normalizeState(s) {
     program: {},
     weights: {},
     days: emptyDays(),
+    active: PROGRAMS[s.active] ? s.active : 'recomp',
     settings: Object.assign(defaultSettings(), isObj(s.settings) ? s.settings : {})
   };
   DAYS.forEach(function (day) {
@@ -602,7 +700,7 @@ function normalizeState(s) {
       if (isObj(x)) out.days[day] = { startedAt: Number(x.startedAt) || null, lastAt: Number(x.lastAt) || null, sets: isObj(x.sets) ? x.sets : {}, warm: isObj(x.warm) ? x.warm : {} };
     });
     var c = s.days.cardio;
-    if (isObj(c)) out.days.cardio = { startedAt: Number(c.startedAt) || null, lastAt: Number(c.lastAt) || null, blocks: [0, 1, 2].map(function (i) { return !!(Array.isArray(c.blocks) && c.blocks[i]); }) };
+    if (isObj(c)) out.days.cardio = { startedAt: Number(c.startedAt) || null, lastAt: Number(c.lastAt) || null, blocks: [0, 1, 2].map(function (i) { return !!(Array.isArray(c.blocks) && c.blocks[i]); }), act: ACTIVITIES[c.act] ? c.act : 'walk', mob: isObj(c.mob) ? c.mob : {} };
   }
   var st = out.settings;
   st.bar = Number(st.bar) > 0 && Number(st.bar) <= 100 ? Number(st.bar) : 45;
@@ -763,27 +861,32 @@ function rampTarget(ex) {
 }
 function nextUp() {
   var last = null;
-  sessions.forEach(function (s) { if (s.type === 'lift' && DAYS.indexOf(s.day) >= 0 && (!last || (s.endedAt || 0) > (last.endedAt || 0))) last = s; });
-  return last ? DAYS[(DAYS.indexOf(last.day) + 1) % 3] : 'A';
+  var days = activeDays();
+  sessions.forEach(function (s) { if (s.type === 'lift' && days.indexOf(s.day) >= 0 && (!last || (s.endedAt || 0) > (last.endedAt || 0))) last = s; });
+  return last ? days[(days.indexOf(last.day) + 1) % days.length] : days[0];
 }
 function initialTab() {
   var best = null, bt = 0;
-  TABS.forEach(function (t) { var st = S.days[t].startedAt; if (st && st > bt) { best = t; bt = st; } });
+  tabs().forEach(function (t) { var st = S.days[t].startedAt; if (st && st > bt) { best = t; bt = st; } });
   return best || nextUp();
 }
 function progress(day) {
-  if (day === 'cardio') return { done: S.days.cardio.blocks.filter(Boolean).length, total: 3 };
+  if (day === 'cardio') {
+    var c = S.days.cardio, b = c.blocks.filter(Boolean).length;
+    if (!activeProgram().easy) return { done: b, total: 3 };
+    return { done: b + MOBILITY.filter(function (m) { return c.mob[m.k]; }).length, total: 3 + MOBILITY.length };
+  }
   var done = 0, total = 0;
   S.program[day].forEach(function (ex) { var n = effSets(ex); total += n; for (var i = 0; i < n; i++) if (isDone(day, ex, i)) done++; });
   return { done: done, total: total };
 }
 function hasActivity(day) {
-  if (day === 'cardio') return S.days.cardio.blocks.some(Boolean) || U.cardioT.running || U.cardioT.accMs > 0;
+  if (day === 'cardio') { var c = S.days.cardio; return c.blocks.some(Boolean) || U.cardioT.running || U.cardioT.accMs > 0 || Object.keys(c.mob || {}).some(function (k) { return c.mob[k]; }); }
   var ds = S.days[day], w = ds.warm || {};
   if (Object.keys(w).some(function (k) { return w[k]; })) return true;
   return S.program[day].some(function (ex) { var n = effSets(ex); for (var i = 0; i < n; i++) if (isDone(day, ex, i)) return true; return false; });
 }
-function inProgress() { return TABS.some(function (t) { return !!S.days[t].startedAt; }); }
+function inProgress() { return tabs().some(function (t) { return !!S.days[t].startedAt; }); }
 function cardioElapsed() { var t = U.cardioT; return t.accMs + (t.running ? Math.max(0, Date.now() - t.startMs) : 0); }
 function backupStale() { return (sessions.length > 0 || measures.length > 0) && (!S.settings.lastBackup || Date.now() - S.settings.lastBackup > BACKUP_EVERY); }
 
@@ -826,23 +929,24 @@ function paintSave() {
 }
 function renderHeader() {
   var wk = weekNum(), nu = nextUp();
-  $('#hdrMeta').textContent = (wk ? 'Week ' + wk + ' · ' : '') + 'Next up: Day ' + nu;
+  $('#hdrMeta').textContent = (wk ? 'Week ' + wk + ' · ' : '') + 'Next up: ' + dayLabel(nu) + (activeProgram().easy ? ' ' + DAY_META[nu].sub.toLowerCase() : '');
   $('#navLog').setAttribute('aria-current', U.view === 'history' ? 'page' : 'false');
   $('#navSet').setAttribute('aria-current', U.view === 'settings' ? 'page' : 'false');
-  var tabs = $('#tabs');
+  var tabEl = $('#tabs');
   if (U.view === 'workout') {
-    tabs.className = 'tabs';
-    tabs.innerHTML = TABS.map(function (t) {
+    var easy = activeProgram().easy, list = tabs();
+    tabEl.className = 'tabs tabs-' + list.length;
+    tabEl.innerHTML = list.map(function (t) {
       var p = progress(t), act = t === U.tab, going = !!S.days[t].startedAt && p.done > 0;
-      var big = t === 'cardio' ? '12-3-30' : t;
-      var sub = going ? p.done + '/' + p.total : (t === 'cardio' ? 'Cardio' : DAY_META[t].short);
-      return '<button type="button" class="tab' + (t === 'cardio' ? ' tab-c' : '') + (act ? ' is-active' : '') + (going ? ' is-going' : '') + '" data-act="tab" data-tab="' + t + '" aria-pressed="' + act + '" aria-label="' + (t === 'cardio' ? 'Cardio' : 'Day ' + t) + '">' +
+      var big = t === 'cardio' ? (easy ? 'Easy' : '12-3-30') : DAY_META[t].tab;
+      var sub = going ? p.done + '/' + p.total : (t === 'cardio' ? 'Cardio' : DAY_META[t].sub);
+      return '<button type="button" class="tab' + (t === 'cardio' ? ' tab-c' : '') + (act ? ' is-active' : '') + (going ? ' is-going' : '') + '" data-act="tab" data-tab="' + t + '" aria-pressed="' + act + '" aria-label="' + (t === 'cardio' ? (easy ? 'Easy day' : 'Cardio') : esc(dayLabel(t) + ', ' + DAY_META[t].title)) + '">' +
         '<span class="tab-big">' + big + '</span><span class="tab-sub">' + esc(sub) + '</span>' +
         (t === nu ? '<span class="tab-next">Next</span>' : '') + '</button>';
     }).join('');
   } else {
-    tabs.className = 'subnav';
-    tabs.innerHTML = '<button type="button" class="back" data-act="view" data-view="workout">' + I.back + '<span>Workout</span></button><h2>' + (U.view === 'history' ? 'Your log' : 'Settings') + '</h2>';
+    tabEl.className = 'subnav';
+    tabEl.innerHTML = '<button type="button" class="back" data-act="view" data-view="workout">' + I.back + '<span>Workout</span></button><h2>' + (U.view === 'history' ? 'Your log' : 'Settings') + '</h2>';
   }
   paintSave();
 }
@@ -858,7 +962,7 @@ function renderDock() {
   if (!dock.hidden) {
     var p = progress(U.tab);
     $('#progN').textContent = p.done + '/' + p.total;
-    $('#progK').textContent = U.tab === 'cardio' ? '10-min blocks' : 'working sets';
+    $('#progK').textContent = U.tab === 'cardio' ? (activeProgram().easy ? 'blocks + stretches' : '10-min blocks') : 'working sets';
     $('#progBar').style.width = (p.total ? p.done / p.total * 100 : 0).toFixed(1) + '%';
     $('#btnFinish').classList.toggle('is-ready', p.total > 0 && p.done === p.total);
   }
@@ -875,17 +979,22 @@ function updateDockSpace() {
 function weekStrip() {
   var now = new Date(), dow = (now.getDay() + 6) % 7;
   var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
-  var today = ymd(now), lifts = 0, cardio = 0, cells = '';
+  var today = ymd(now), lifts = 0, cardio = 0, cells = '', pg = activeProgram();
   for (var i = 0; i < 7; i++) {
     var d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i), k = ymd(d);
     var ss = sessions.filter(function (s) { return s.date === k; }).sort(function (a, b) { return (a.endedAt || 0) - (b.endedAt || 0); });
     var marks = ss.map(function (s) {
       if (s.type === 'cardio') { cardio++; return '<i class="mk mk-c" title="Cardio">' + I.incline + '</i>'; }
-      lifts++; return '<i class="mk mk-l" title="Day ' + esc(s.day) + '">' + esc(s.day) + '</i>';
+      lifts++; var m = DAY_META[s.day]; return '<i class="mk mk-l" title="' + esc(m ? m.label + ', ' + m.title : 'Day ' + s.day) + '">' + esc(m ? m.mk : s.day) + '</i>';
     }).join('');
+    if (!marks && pg.plan && k >= today) {
+      var pl = pg.plan[i];
+      if (DAY_META[pl]) marks = '<i class="mk mk-plan" title="Planned: ' + esc(DAY_META[pl].title) + '">' + esc(DAY_META[pl].mk) + '</i>';
+      else if (pl === 'easy') marks = '<i class="mk mk-plan mk-plan-c" title="Planned: easy cardio">' + I.incline + '</i>';
+    }
     cells += '<li class="wd' + (k === today ? ' is-today' : '') + '"><span class="wd-n">' + 'MTWTFSS'.charAt(i) + '</span><span class="wd-d">' + d.getDate() + '</span><span class="wd-m">' + (marks || '<i class="mk-none"></i>') + '</span></li>';
   }
-  return '<section class="week" aria-label="This week"><div class="week-sum"><span class="week-k">This week</span><span class="tally' + (lifts >= 2 ? ' is-met' : '') + '" title="Two lifts counts as a win. Three is the goal."><b>' + lifts + '</b>/3 lifts</span><span class="tally"><b>' + cardio + '</b>/3 cardio</span></div><ol class="week-days">' + cells + '</ol></section>';
+  return '<section class="week" aria-label="This week"><div class="week-sum"><span class="week-k">This week</span><span class="tally' + (lifts >= pg.liftWin ? ' is-met' : '') + '" title="' + pg.liftWin + ' lifts counts as a win. ' + pg.liftGoal + ' is the goal."><b>' + lifts + '</b>/' + pg.liftGoal + ' lifts</span><span class="tally"><b>' + cardio + '</b>/' + pg.cardioGoal + ' cardio</span></div><ol class="week-days">' + cells + '</ol></section>';
 }
 function banners(day) {
   var h = '', ds = S.days[day];
@@ -922,16 +1031,17 @@ function dayView(day) {
   var rw = rampWeek();
   if (S.settings.deload) phase = 'Deload: same weights, half the sets, stay well short of failure.';
   else if (rw && !rw.done) phase = 'Comeback week ' + rw.k + ' of ' + rw.weeks + ': ' + rw.pct + '% of your program weights. Stop every set with about 3 reps left.';
+  else if (wk && activeProgram().easy && wk <= 3) phase = 'Weeks 1–3: stop every set 2–3 reps short of failure and add weight slowly.';
   else if (wk && wk <= 2) phase = 'Weeks 1–2: stop every set with about 3 reps left.';
   else phase = 'Push the last set of each exercise to 1–2 reps from failure.';
   return weekStrip() + banners(day) +
-    '<div class="day-head"><h2><span class="day-letter">Day ' + day + '</span> ' + esc(DAY_META[day].title) + '</h2>' +
+    '<div class="day-head"><h2><span class="day-letter">' + esc(dayLabel(day)) + '</span> ' + esc(DAY_META[day].title) + '</h2>' +
     '<p class="day-meta">' + list.length + ' exercises · ' + p.total + ' working sets</p>' +
     '<p class="phase">' + esc(phase) + '</p></div>' +
     warmup(day) +
     list.map(function (ex, i) { return exCard(day, ex, i); }).join('') +
-    '<button type="button" class="add-ex" data-act="ex-add" data-day="' + day + '">+ Add an exercise to Day ' + day + '</button>' +
-    '<p class="foot">Rotate A, B, C with a rest day between lifts. 12-3-30 on the off days and 8–10k steps every day.</p>';
+    '<button type="button" class="add-ex" data-act="ex-add" data-day="' + day + '">+ Add an exercise to ' + esc(dayLabel(day)) + '</button>' +
+    '<p class="foot">' + esc(activeProgram().foot) + '</p>';
 }
 function warmup(day) {
   var w = S.days[day].warm || {}, first = S.program[day][0], ramps = rampItems(day);
@@ -1005,6 +1115,7 @@ function exCard(day, ex, idx) {
     '<ol class="sets">' + rows + '</ol></section>';
 }
 function cardioView() {
+  if (activeProgram().easy) return easyView();
   var ds = S.days.cardio, el = Math.min(cardioElapsed(), CARDIO_MIN * 60000), run = U.cardioT.running;
   var blocks = [0, 1, 2].map(function (i) {
     return '<li class="set' + (ds.blocks[i] ? ' is-done' : '') + '"><button type="button" class="set-check" data-act="cardio-block" data-i="' + i + '" aria-pressed="' + ds.blocks[i] + '"><span class="box">' + I.check + '</span><span class="set-label">Minutes ' + (i * 10) + '–' + (i * 10 + 10) + '</span></button></li>';
@@ -1021,6 +1132,33 @@ function cardioView() {
       '<p class="cardio-cue">Blocks check themselves off as the timer runs. Hands off the rails, and you should be able to talk in full sentences the whole way.</p>' +
     '</section>';
 }
+function easyView() {
+  var ds = S.days.cardio, max = cardioMax(), el = Math.min(cardioElapsed(), max * 60000), run = U.cardioT.running, a = ACTIVITIES[ds.act] || ACTIVITIES.walk;
+  var chips = ACT_IDS.map(function (id) {
+    return '<button type="button" class="chip' + (ds.act === id ? ' is-on' : '') + '" data-act="easy-act" data-k="' + id + '" aria-pressed="' + (ds.act === id) + '">' + esc(ACTIVITIES[id].name) + '</button>';
+  }).join('');
+  var blocks = [0, 1, 2].map(function (i) {
+    return '<li class="set' + (ds.blocks[i] ? ' is-done' : '') + '"><button type="button" class="set-check" data-act="cardio-block" data-i="' + i + '" aria-pressed="' + ds.blocks[i] + '"><span class="box">' + I.check + '</span><span class="set-label">Minutes ' + (i * 10) + '–' + (i * 10 + 10) + '</span></button></li>';
+  }).join('');
+  var mobDone = MOBILITY.filter(function (m) { return ds.mob[m.k]; }).length;
+  var mob = MOBILITY.map(function (m) {
+    return '<li><button type="button" class="warm-item' + (ds.mob[m.k] ? ' is-done' : '') + '" data-act="mob-toggle" data-k="' + m.k + '" aria-pressed="' + !!ds.mob[m.k] + '"><span class="box">' + I.check + '</span><span class="warm-t">' + esc(m.t) + '</span></button></li>';
+  }).join('');
+  return weekStrip() + banners('cardio') +
+    '<div class="day-head"><h2><span class="day-letter">Easy day</span> ' + esc(a.name) + '</h2><p class="day-meta">Wed and Sat: 30–45 min easy cardio · Sun: recovery</p></div>' +
+    '<div class="chips" role="group" aria-label="Activity">' + chips + '</div>' +
+    '<section class="ex cardio">' +
+      '<p class="cardio-cue" style="margin-top:0">' + esc(a.help) + '</p>' +
+      '<div class="clock-wrap"><output class="clock" id="cardioClock">' + fmtClock(el / 1000) + '</output><span class="clock-of">goal 30–45 min</span></div>' +
+      '<span class="meter"><span id="cardioBar" style="width:' + (el / (max * 600)).toFixed(1) + '%"></span></span>' +
+      '<div class="clock-acts"><button type="button" class="btn ' + (run ? 'ghost' : 'primary') + '" data-act="' + (run ? 'cardio-pause' : 'cardio-start') + '">' + (run ? 'Pause' : (el > 0 ? 'Resume' : 'Start timer')) + '</button>' +
+      (el > 0 && !run ? '<button type="button" class="btn ghost" data-act="cardio-timer-reset">Reset timer</button>' : '') + '</div>' +
+      '<ol class="sets">' + blocks + '</ol>' +
+      '<p class="cardio-cue">The first 30 minutes check themselves off. Keep going to 45 if you feel good. Easy means you could hold a conversation the whole time.</p>' +
+    '</section>' +
+    '<section class="warm' + (mobDone === MOBILITY.length ? ' is-done' : '') + '"><div class="warm-head"><span class="warm-title">Mobility, about 10 min</span><span class="warm-count">' + mobDone + '/' + MOBILITY.length + '</span></div><ul class="warm-list">' + mob + '</ul></section>' +
+    '<p class="foot">' + esc(activeProgram().foot) + '</p>';
+}
 function spark(pts) {
   var W = 160, H = 40, P = 4, n = pts.length;
   var vals = pts.map(function (p) { return p.w; });
@@ -1032,7 +1170,7 @@ function spark(pts) {
   return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polygon class="spark-a" points="' + x(0).toFixed(1) + ',' + (H - P) + ' ' + line + ' ' + x(n - 1).toFixed(1) + ',' + (H - P) + '"/><polyline class="spark-l" points="' + line + '"/><circle class="spark-d" cx="' + x(n - 1).toFixed(1) + '" cy="' + y(pts[n - 1].w).toFixed(1) + '" r="3.2"/></svg>';
 }
 function trendsView() {
-  return '<section class="trends" aria-label="Main lifts">' + TRENDS.map(function (t) {
+  return '<section class="trends" aria-label="Main lifts">' + activeProgram().trends.map(function (t) {
     var id = t[0], label = t[1];
     if (!findExAny(id)) return '';
     var pts = [];
@@ -1055,12 +1193,18 @@ function trendsView() {
   }).join('') + '</section>';
 }
 function mondayOf(ds) { var d = fromYmd(ds), dow = (d.getDay() + 6) % 7; return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow)); }
+function cardioTitle(s) {
+  if (!s.act) return '12-3-30 incline walk';
+  if (s.act === 'walk') return 'Easy day · incline walk';
+  return 'Easy day · ' + ((ACTIVITIES[s.act] || {}).name || 'cardio').toLowerCase();
+}
 function sessItem(s) {
   var open = U.openSess === s.id, lift = s.type === 'lift';
   var mins = lift ? (s.endedAt && s.startedAt ? Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000)) : null) : numOrNull(s.minutes);
-  var title = lift ? 'Day ' + esc(s.day) + ' · ' + esc((DAY_META[s.day] || {}).title || '') : '12-3-30 incline walk';
+  var dm = DAY_META[s.day];
+  var title = lift ? esc(dm ? dm.label : 'Day ' + s.day) + ' · ' + esc(dm ? dm.title : '') : esc(cardioTitle(s));
   var meta = [fmtDay(s.date, true),
-    lift ? (s.doneSets || 0) + '/' + (s.totalSets || 0) + ' sets' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks',
+    lift ? (s.doneSets || 0) + '/' + (s.totalSets || 0) + ' sets' : (s.act ? (s.mob ? s.mob + ' stretches' : null) : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks'),
     mins != null ? mins + ' min' : null, s.deload ? 'deload' : null].filter(Boolean).join(' · ');
   var body = '';
   if (open) {
@@ -1071,13 +1215,16 @@ function sessItem(s) {
         return '<div class="sess-line"><span>' + esc(e.name) + '</span><span>' + load + esc(done.map(function (x) { return x.r; }).join(', ')) + (e.kind === 'time' ? ' sec' : '') + '</span></div>';
       }).join('');
     } else {
-      body += '<div class="sess-line"><span>Incline ' + esc(s.incline || 12) + '% at ' + esc(s.speed || '3.0') + ' mph</span><span>' + esc(s.minutes || 0) + ' min</span></div>';
+      body += !s.act || s.act === 'walk'
+        ? '<div class="sess-line"><span>Incline ' + esc(s.incline || 12) + '% at ' + esc(s.speed || '3.0') + ' mph</span><span>' + esc(s.minutes || 0) + ' min</span></div>'
+        : '<div class="sess-line"><span>' + esc((ACTIVITIES[s.act] || {}).name || 'Cardio') + '</span><span>' + esc(s.minutes || 0) + ' min</span></div>';
+      if (s.mob) body += '<div class="sess-line"><span>Mobility</span><span>' + esc(s.mob) + '/' + MOBILITY.length + '</span></div>';
     }
     if (s.note) body += '<p class="sess-note">' + esc(s.note) + '</p>';
     body += '<button type="button" class="sess-del" data-act="sess-del" data-id="' + esc(s.id) + '">' + (U.confirmDel === s.id ? 'Tap again to delete' : 'Delete this workout') + '</button>';
     body = '<div class="sess-body">' + body + '</div>';
   }
-  var badge = lift ? '<span class="badge">' + esc(s.day) + '</span>' : '<span class="badge badge-c">' + I.incline + '</span>';
+  var badge = lift ? '<span class="badge' + (dm && dm.mk.length > 1 ? ' badge-sm' : '') + '">' + esc(dm ? dm.mk : s.day) + '</span>' : '<span class="badge badge-c">' + I.incline + '</span>';
   return '<article class="sess' + (open ? ' is-open' : '') + '"><button type="button" class="sess-head" data-act="sess-toggle" data-id="' + esc(s.id) + '" aria-expanded="' + open + '">' + badge + '<span class="sess-t"><b>' + title + '</b><small>' + esc(meta) + '</small></span><span class="chev">' + I.chev + '</span></button>' + body + '</article>';
 }
 function bodySeries(key) {
@@ -1135,7 +1282,12 @@ function settingsView() {
     ? 'Your log stays in this app and is never sent anywhere. Removing the app from your home screen or clearing website data erases it, so back up now and then.'
     : 'Private browsing or blocked website data stops the log from saving. Open the page normally in Safari or from the home screen icon.';
   var lastB = st.lastBackup ? 'Last backup ' + fmtDay(ymd(st.lastBackup), true) : 'No backup yet';
-  return '<section class="group"><h3>Training</h3>' +
+  var picks = PROGRAM_IDS.map(function (pid) {
+    var pg = PROGRAMS[pid], on = S.active === pid;
+    return '<button type="button" class="row pick' + (on ? ' is-on' : '') + '" data-act="program" data-id="' + pid + '" aria-pressed="' + on + '"><span class="radio" aria-hidden="true"></span><span class="row-t"><b>' + esc(pg.name) + '</b><small>' + esc(pg.blurb) + '</small></span></button>';
+  }).join('');
+  return '<section class="group"><h3>Program</h3>' + picks + '</section>' +
+    '<section class="group"><h3>Training</h3>' +
       '<div class="row"><label class="row-t" for="setStart"><b>Program start date</b><small>' + (wk ? 'This is week ' + wk + '. ' : '') + 'Drives the week count and the deload reminder.</small></label><input class="mini" id="setStart" type="date" value="' + esc(st.startDate) + '"></div>' +
       '<div class="row"><div class="row-t"><b>Comeback ramp</b><small>' + esc(rampStatus()) + '</small></div><button type="button" class="btn ghost sm" data-act="ramp-open">' + (rampWeek() ? 'Change' : 'Set up') + '</button></div>' +
       sw('deload', 'Deload week', 'Half the sets at the same weights. Turn it off when the week is done.') +
@@ -1160,7 +1312,9 @@ function settingsView() {
       '<li><b>Weeks 1–2.</b> Stop every set with about 3 reps left.</li>' +
       '<li><b>Week 3 on.</b> Push the last set of each exercise to 1–2 reps from failure.</li>' +
       '<li><b>Every 8 weeks.</b> Deload: same exercises and weights, half the sets.</li>' +
-      '<li><b>Cardio.</b> 12-3-30 three times a week on non-lifting days, hands off the rails.</li>' +
+      (activeProgram().easy
+        ? '<li><b>Week.</b> Mon upper, Tue lower, Wed easy cardio and mobility, Thu upper, Fri lower, Sat a class or longer easy cardio, Sun recovery.</li><li><b>Weeks 1–3.</b> Stop every set 2–3 reps short of failure and add weight slowly. Soreness and burnout stall comebacks, not going too easy.</li>'
+        : '<li><b>Cardio.</b> 12-3-30 three times a week on non-lifting days, hands off the rails.</li>') +
       '<li><b>Steps.</b> 8–10k every day.</li>' +
     '</ul></div><div class="data-acts"><button type="button" class="btn ghost" data-act="restore-program">Restore the original program</button></div></section>' +
     '<section class="group"><h3>Start over</h3><div class="data-acts"><button type="button" class="btn danger-ghost" data-act="erase">Erase everything</button></div></section>' +
@@ -1235,7 +1389,7 @@ function rampStatus() {
 }
 function rampPreview(pct) {
   var out = [];
-  TRENDS.forEach(function (t) {
+  activeProgram().trends.forEach(function (t) {
     var ex = findExAny(t[0]), w = ex && numOrNull(S.weights[t[0]]);
     var full = S.settings.ramp && S.settings.ramp.targets[t[0]] ? S.settings.ramp.targets[t[0]] : w;
     if (ex && full) out.push('<div class="sess-line"><span>' + esc(t[1]) + '</span><span>' + fmtW(full) + ' → ' + fmtW(rampWeightFor(ex, full, pct)) + ' lb</span></div>');
@@ -1363,7 +1517,7 @@ function toggleSetting(key) {
 function cardioStart() {
   if (U.cardioT.running) return;
   unlockAudio();
-  if (U.cardioT.accMs >= CARDIO_MIN * 60000) U.cardioT.accMs = 0;
+  if (U.cardioT.accMs >= cardioMax() * 60000) U.cardioT.accMs = 0;
   U.cardioT.running = true; U.cardioT.startMs = Date.now();
   var c = S.days.cardio;
   if (!c.startedAt) c.startedAt = Date.now();
@@ -1381,6 +1535,22 @@ function cardioTimerReset() {
   if (!hasActivity('cardio')) S.days.cardio.startedAt = null;
   commit();
 }
+function toggleMob(k) {
+  var c = S.days.cardio;
+  if (!isObj(c.mob)) c.mob = {};
+  c.mob[k] = !c.mob[k];
+  if (c.mob[k]) { if (!c.startedAt) c.startedAt = Date.now(); c.lastAt = Date.now(); buzz(12); }
+  if (!hasActivity('cardio')) c.startedAt = null;
+  commit();
+}
+function switchProgram(pid) {
+  if (!PROGRAMS[pid] || S.active === pid) return;
+  var prev = S.active, prevTab = U.tab;
+  S.active = pid;
+  U.tab = initialTab();
+  commit();
+  toast('Switched to ' + PROGRAMS[pid].name + '.', function () { S.active = prev; U.tab = prevTab; commit(); });
+}
 function toggleBlock(i) {
   var c = S.days.cardio;
   c.blocks[i] = !c.blocks[i];
@@ -1397,7 +1567,7 @@ function openFinish(day) {
   var mins = st && !stale ? Math.max(1, Math.round((Date.now() - st) / 60000)) : null;
   var what = day === 'cardio' ? 'blocks' : 'sets';
   openSheet({
-    title: day === 'cardio' ? 'Finish cardio' : 'Finish Day ' + day,
+    title: day === 'cardio' ? (activeProgram().easy ? 'Finish easy day' : 'Finish cardio') : 'Finish ' + dayLabel(day),
     body: '<p class="sheet-sum"><b>' + p.done + ' of ' + p.total + '</b> ' + what + (mins ? ' · ' + mins + ' min' : '') + '</p>' +
       (p.done < p.total ? '<p class="sheet-help">Unchecked ' + what + ' are logged as skipped.</p>' : '') +
       '<label class="field"><span>Note (optional)</span><textarea id="finishNote" rows="2" maxlength="300" placeholder="How it felt, what to change next time"></textarea></label>',
@@ -1414,11 +1584,12 @@ function finishDay(day, note) {
   note = String(note || '').trim().slice(0, 300);
   var s;
   if (day === 'cardio') {
-    var el = Math.min(cardioElapsed(), CARDIO_MIN * 60000);
+    var el = Math.min(cardioElapsed(), cardioMax() * 60000), easy = activeProgram().easy;
     s = { id: newId(), type: 'cardio', day: 'cardio', date: ymd(started), startedAt: started, endedAt: ended,
       minutes: el > 0 ? Math.max(1, Math.round(el / 60000)) : ds.blocks.filter(Boolean).length * 10,
       blocks: ds.blocks.slice(), incline: 12, speed: '3.0', note: note, updatedAt: now };
-    S.days.cardio = emptyCardio();
+    if (easy) { s.act = ds.act; s.mob = MOBILITY.filter(function (m) { return ds.mob[m.k]; }).length; }
+    S.days.cardio = emptyCardio(ds.act);
     U.cardioT = { running: false, startMs: 0, accMs: 0 };
   } else {
     var ex = [], doneSets = 0, totalSets = 0;
@@ -1437,7 +1608,7 @@ function finishDay(day, note) {
   stopRest();
   commit();
   window.scrollTo(0, 0);
-  toast((day === 'cardio' ? 'Cardio' : 'Day ' + day) + ' saved to your log. Checklist reset.', function () {
+  toast((day === 'cardio' ? 'Cardio' : dayLabel(day)) + ' saved to your log. Checklist reset.', function () {
     sessions = sessions.filter(function (x) { return x.id !== s.id; });
     S.days[day] = prev;
     if (day === 'cardio') U.cardioT = prevT;
@@ -1446,7 +1617,7 @@ function finishDay(day, note) {
 }
 function openReset(day) {
   openSheet({
-    title: day === 'cardio' ? 'Reset cardio' : 'Reset Day ' + day,
+    title: day === 'cardio' ? 'Reset cardio' : 'Reset ' + dayLabel(day),
     body: '<p>Clears every check' + (day === 'cardio' ? ' and the timer' : '') + ' without saving to the log. Your weights stay as they are.</p>',
     actions: [{ label: 'Reset checklist', kind: 'danger', fn: function () { resetDay(day); } }, { label: 'Cancel' }]
   });
@@ -1541,10 +1712,10 @@ function addExercise(day) {
 function openRestoreProgram() {
   openSheet({
     title: 'Restore the program',
-    body: '<p>Puts Days A, B and C back to the original exercises, sets, reps and rest times. Your weights and your log stay.</p>',
+    body: '<p>Puts ' + esc(activeProgram().name) + ' back to its original exercises, sets, reps and rest times. Your other program, your weights and your log stay.</p>',
     actions: [{ label: 'Restore program', kind: 'primary', fn: function () {
       var d = defaultState();
-      S.program = d.program;
+      activeDays().forEach(function (k) { S.program[k] = d.program[k]; });
       Object.keys(d.weights).forEach(function (k) { if (!(k in S.weights)) S.weights[k] = d.weights[k]; });
       commit(); toast('Original program restored.');
     } }, { label: 'Cancel' }]
@@ -1625,10 +1796,10 @@ function exportCsv() {
       if (numOrNull(m.waist) != null) rows.push([m.date, 'Check-in', 'Waist', '', '', m.waist + ' in', '', '']);
       return;
     }
-    if (s.type === 'cardio') { rows.push([s.date, 'Cardio', '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']); return; }
+    if (s.type === 'cardio') { rows.push([s.date, s.act ? 'Easy day' : 'Cardio', s.act ? (ACTIVITIES[s.act] || {}).name || 'Cardio' : '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', s.act ? (s.mob || 0) + '/' + MOBILITY.length + ' stretches' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']); return; }
     (Array.isArray(s.ex) ? s.ex : []).forEach(function (e, ei) {
       (Array.isArray(e.sets) ? e.sets : []).forEach(function (x, i) {
-        rows.push([s.date, 'Day ' + s.day + (s.deload ? ' (deload)' : ''), e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', ei === 0 && i === 0 ? (s.note || '') : '']);
+        rows.push([s.date, (DAY_META[s.day] ? DAY_META[s.day].label + ' ' + DAY_META[s.day].title : 'Day ' + s.day) + (s.deload ? ' (deload)' : ''), e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', ei === 0 && i === 0 ? (s.note || '') : '']);
       });
     });
   });
@@ -1749,13 +1920,16 @@ function ensureTicker() {
 }
 function tick() { paintRest(); if (U.cardioT.running) cardioTick(); }
 function cardioTick() {
-  var el = cardioElapsed(), target = CARDIO_MIN * 60000, b = S.days.cardio.blocks, changed = false;
-  for (var i = 0; i < 3; i++) if (!b[i] && el >= (i + 1) * 600000) { b[i] = true; changed = true; }
+  var el = cardioElapsed(), target = cardioMax() * 60000, b = S.days.cardio.blocks, changed = false;
+  for (var i = 0; i < 3; i++) if (!b[i] && el >= (i + 1) * 600000) {
+    b[i] = true; changed = true;
+    if (i === 2 && target > CARDIO_MIN * 60000) { beep(); buzz([200, 100, 200]); toast('30 minutes done. Keep going to 45 if you feel good, or tap Finish.'); }
+  }
   if (el >= target) {
     U.cardioT = { running: false, startMs: 0, accMs: target };
     S.days.cardio.lastAt = Date.now();
     beep(); buzz([200, 100, 200]);
-    toast('30 minutes done. Tap Finish to log it.');
+    toast(Math.round(target / 60000) + ' minutes done. Tap Finish to log it.');
     changed = true;
   }
   if (changed) { if (!S.days.cardio.startedAt) S.days.cardio.startedAt = Date.now(); commit(); return; }
@@ -1845,6 +2019,9 @@ document.addEventListener('click', function (e) {
     case 'wt-inc': adjWeight(day, id, 1); break;
     case 'apply-bump': applyBump(day, id); break;
     case 'apply-ramp': applyRamp(day, id); break;
+    case 'program': switchProgram(el.dataset.id); break;
+    case 'easy-act': S.days.cardio.act = ACTIVITIES[el.dataset.k] ? el.dataset.k : 'walk'; commit(); break;
+    case 'mob-toggle': toggleMob(el.dataset.k); break;
     case 'ramp-open': openRamp(); break;
     case 'ramp-dismiss': S.settings.rampOffered = true; commit(); break;
     case 'body-add': openCheckin(null); break;

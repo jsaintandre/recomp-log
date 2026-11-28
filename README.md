@@ -1,6 +1,11 @@
 # Recomp Training Log
 
-A per-set workout checklist for the Day A, B, C recomp program and the 12-3-30 incline walk. It runs in the browser as a home screen app and keeps working with no signal.
+A per-set workout checklist that runs in the browser as a home screen app and keeps working with no signal. It holds two programs, and you pick the active one in Settings under Program:
+
+- **Recomp A, B, C:** three full-body lifts a week, plus the 12-3-30 incline walk on the off days.
+- **Life Time 4-day:** upper strength Mon, lower strength Tue, upper volume Thu, lower volume Fri. Wed and Sat are easy days (30–45 min of incline walk, bike, swim or a class, plus about 10 min of mobility), and Sun is recovery. For weeks 1–3, stop every set 2–3 reps short of failure.
+
+Switching programs keeps everything: the other program's exercises, any workout in progress and your whole log. A lift that appears in both programs, like the back squat, shares its working weight and history.
 
 ## Put it on your phone
 
