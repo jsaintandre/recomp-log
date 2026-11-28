@@ -1,13 +1,19 @@
-// Keeps the tracker working with no signal. The app files are served from the
-// cache right away and refreshed in the background, so an update shows up on
-// the next launch. Fonts are cached the first time they load.
-var APP_CACHE = 'recomp-app-v1';
+// Keeps the tracker working with no signal. The page itself is fetched fresh
+// from the network first, so a new version shows on the next launch. The cached
+// copy is used when there is no signal, or when the network takes longer than
+// a few seconds. Icons and fonts are served from the cache and refreshed in the
+// background.
+var APP_CACHE = 'recomp-app-v2';
 var FONT_CACHE = 'recomp-fonts-v1';
 var APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+var NETWORK_WAIT_MS = 3000;
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(APP_CACHE).then(function (cache) { return cache.addAll(APP_FILES); }).then(function () { return self.skipWaiting(); })
+    caches.open(APP_CACHE).then(function (cache) {
+      // cache: 'reload' skips the browser's HTTP cache, so a new install never stores an old copy.
+      return cache.addAll(APP_FILES.map(function (u) { return new Request(u, { cache: 'reload' }); }));
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -19,18 +25,32 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-function staleWhileRevalidate(cacheName, request, fallbackKey) {
+function networkFirst(request, key) {
+  return caches.open(APP_CACHE).then(function (cache) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      function finish(res) { if (!settled && res) { settled = true; resolve(res); } }
+      var timer = setTimeout(function () { cache.match(key).then(finish); }, NETWORK_WAIT_MS);
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' }).then(function (res) {
+        if (res && res.ok) cache.put(key, res.clone());
+        clearTimeout(timer);
+        finish(res);
+      }).catch(function () {
+        clearTimeout(timer);
+        cache.match(key).then(function (hit) { finish(hit || Response.error()); });
+      });
+    });
+  });
+}
+
+function staleWhileRevalidate(cacheName, request) {
   return caches.open(cacheName).then(function (cache) {
     return cache.match(request, { ignoreSearch: true }).then(function (hit) {
       var network = fetch(request).then(function (res) {
-        if (res && (res.ok || res.type === 'opaque')) cache.put(fallbackKey || request, res.clone());
+        if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
         return res;
       }).catch(function () { return hit; });
-      if (hit) return hit;
-      return network.then(function (res) {
-        if (res) return res;
-        return fallbackKey ? cache.match(fallbackKey) : undefined;
-      });
+      return hit || network;
     });
   });
 }
@@ -40,8 +60,9 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin === self.location.origin) {
-    if (req.mode === 'navigate') {
-      event.respondWith(staleWhileRevalidate(APP_CACHE, req, './index.html'));
+    var path = url.pathname.replace(/\/+$/, '/');
+    if (req.mode === 'navigate' || /\/(index\.html)?$/.test(path)) {
+      event.respondWith(networkFirst(req, './index.html'));
     } else {
       event.respondWith(staleWhileRevalidate(APP_CACHE, req));
     }

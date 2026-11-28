@@ -229,3 +229,20 @@ test('a log saved before programs existed still opens on Recomp', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('a new version of the page shows on the next launch', async () => {
+  const { context, page, errors } = await open();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // Serve a changed page, as if a new version had just been deployed.
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace('<span class="wordmark">Recomp</span>', '<span class="wordmark">Recomp v-next</span>');
+  await context.route(base, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await page.reload();
+  assert.equal(await page.locator('.wordmark').innerText(), 'RECOMP V-NEXT');
+  await context.unroute(base);
+  await context.setOffline(true);
+  await page.reload();
+  assert.match(await page.locator('.wordmark').innerText(), /RECOMP/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
