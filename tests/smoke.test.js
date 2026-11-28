@@ -155,3 +155,77 @@ test('the comeback ramp starts light and steps back up each week', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('switches between programs and shares weights for the same lift', async () => {
+  const { context, page, errors } = await open();
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  await page.fill('#wt-a1', '225');
+  await page.locator('#wt-a1').press('Enter');
+
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="program"][data-id="lifetime"]').click();
+  await page.locator('[data-act="view"][data-view="workout"]').first().click();
+  assert.equal((await page.locator('#tabs .tab-big').allInnerTexts()).join(' '), 'Mon Tue Thu Fri Easy');
+  assert.match(await page.locator('.day-head h2').innerText(), /Mon\s+Upper strength/i);
+  assert.match(await page.locator('#ex-lt_bench h3').innerText(), /Barbell bench press/);
+
+  await page.locator('[data-act="tab"][data-tab="L1"]').click();
+  assert.equal(await page.locator('#wt-a1').inputValue(), '225');
+
+  await page.reload();
+  assert.equal((await page.locator('#tabs .tab-big').allInnerTexts()).length, 5);
+
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="program"][data-id="recomp"]').click();
+  await page.locator('[data-act="view"][data-view="workout"]').first().click();
+  assert.equal((await page.locator('#tabs .tab-big').allInnerTexts()).join(' '), 'A B C 12-3-30');
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  assert.match(await page.locator('#ex-a1 h3').innerText(), /Back squat/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('an easy day logs the activity and mobility work', async () => {
+  const { context, page, errors } = await open();
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="program"][data-id="lifetime"]').click();
+  await page.locator('[data-act="view"][data-view="workout"]').first().click();
+  await page.locator('[data-act="tab"][data-tab="cardio"]').click();
+  await page.locator('[data-act="easy-act"][data-k="swim"]').click();
+  await page.locator('[data-act="mob-toggle"][data-k="m1"]').click();
+  await page.locator('[data-act="mob-toggle"][data-k="m2"]').click();
+  assert.equal(await page.locator('#progN').innerText(), '2/8');
+  await page.locator('#btnFinish').click();
+  await sheetButton(page, 'Save to log and reset');
+  await page.locator('#navLog').click();
+  const sess = page.locator('.sess').first();
+  assert.match(await sess.innerText(), /Easy day · swim/);
+  assert.match(await sess.innerText(), /2 stretches/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a log saved before programs existed still opens on Recomp', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await context.addInitScript(() => {
+    if (localStorage.getItem('recomp-training-log.v1')) return;
+    localStorage.setItem('recomp-training-log.v1', JSON.stringify({
+      S: { v: 1, program: { A: [{ id: 'a1', name: 'Back squat', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 10 }], B: [], C: [] }, weights: { a1: 185 }, days: {}, settings: { introSeen: true } },
+      sessions: [{ id: 's1', type: 'lift', day: 'A', date: '2026-11-20', startedAt: 1, endedAt: 2, ex: [{ id: 'a1', name: 'Back squat', kind: 'barbell', w: 185, sets: [{ r: 5, d: true }] }] }]
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  assert.equal((await page.locator('#tabs .tab-big').allInnerTexts()).join(' '), 'A B C 12-3-30');
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="program"][data-id="lifetime"]').click();
+  await page.locator('[data-act="view"][data-view="workout"]').first().click();
+  await page.locator('[data-act="tab"][data-tab="L1"]').click();
+  assert.equal(await page.locator('#wt-a1').inputValue(), '185');
+  assert.match(await page.locator('#ex-a1 .last').innerText(), /185 × 5/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

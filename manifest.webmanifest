@@ -1,7 +1,7 @@
 {
   "name": "Recomp Training Log",
   "short_name": "Recomp",
-  "description": "Per-set workout checklist for the Day A, B, C recomp program.",
+  "description": "Per-set workout checklist for your training programs.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
