@@ -487,7 +487,7 @@ svg { display: block; }
 'use strict';
 
 /* ---------- Program ---------- */
-var APP_VERSION = '1.2';
+var APP_VERSION = '1.3';
 /* Programs. Each one owns its own workout days; the active one sets the tabs.
    Exercise ids are shared where the lift is the same, so a squat logged in one
    program carries its weight and history into the other. */
@@ -2087,7 +2087,19 @@ render();
 setTimeout(updateDockSpace, 300);
 requestPersist();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  // When a new version takes over, reload once so it shows right away instead
+  // of on a later launch. A first install (no previous controller) never reloads.
+  var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || reloaded) return;
+    reloaded = true; saveLocal(); window.location.reload();
+  });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      // iPhones resume the home screen app without reloading it, so check for an update on every return.
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { reg.update(); } catch (e) {} } });
+    }).catch(function () {});
+  });
 }
 })();
 </script>
