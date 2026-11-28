@@ -18,22 +18,32 @@ Switching programs keeps everything: the other program's exercises, any workout 
 
 Settings has a Comeback ramp. It starts every lift at 60, 70 or 80% of its program weight and climbs back to 100% in even weekly steps over 2 to 4 weeks. Each new week, a lift shows a button to step up to that week's weight. Starting the ramp resets the program start date to today, so the week count and the deload reminder start over.
 
-## Body check-ins
+## Body check-ins and photos
 
-Log body weight and waist once a week from Your log. Both show a trend next to the main lifts, and they are included in backups and the CSV export. The app reminds you when a week has passed since the last check-in.
+Log a check-in once a week from Your log. Body weight and waist are up front. More measurements holds chest, arm, thigh, and the body fat and muscle mass from Life Time's InBody scan. Each check-in can also take a front, side and back photo. Photos are shrunk to about 200 KB each and kept on the phone only. Compare in Your log puts two dates side by side.
+
+## Progress charts
+
+Tap any tile in Your log, for a lift or a body measurement, to open its chart. Lifts can show working weight, estimated 1-rep max or volume, over 1 month, 3 months or all time. Deload weeks are left out of lift charts.
+
+## Exercise swaps
+
+If a machine is taken, tap the swap icon on an exercise and pick an alternative that trains the same muscles. The swap is for today only and logs under its own name, with its own weights and history. To keep the new exercise, open the swap again and tap Keep it in the program.
 
 ## Your data
 
 The log is stored only on the phone, in the home screen app. Nothing is sent to GitHub or anywhere else, so the code in this repo never contains your workouts.
 
-Removing the home screen icon or clearing website data erases the log. Tap Back up everything in Settings every couple of weeks and keep the file in Files or iCloud Drive. The app reminds you when a backup is due.
+The app keeps automatic snapshots on the phone: one at the start of each day, one after each workout, and one before any restore or erase. Settings > Automatic snapshots puts the app back to any of them. They undo mistakes, but they are stored inside the app.
+
+Removing the home screen icon or clearing website data erases the log and its snapshots. A web app on iPhone cannot save files on its own, so after a workout the app asks for a backup when the last one is more than a week old. One tap opens the share sheet; save it to Files or iCloud Drive. Backups include photos unless you turn that off in Settings.
 
 ## Files
 
 - `index.html` is the whole app.
 - `sw.js` caches the app for offline use.
 - `manifest.webmanifest` and the `icon-*.png` files make it installable.
-- `tests/smoke.test.js` loads the app in Chromium and checks that it opens, keeps a logged set after a reload, restores a backup after erasing everything, opens offline, and steps the comeback ramp correctly.
+- `tests/smoke.test.js` loads the app in Chromium and checks that it opens, keeps a logged set after a reload, restores a backup after erasing everything, opens offline, steps the comeback ramp correctly, and covers charts, swaps, check-in photos and snapshots.
 
 ## Tests
 
