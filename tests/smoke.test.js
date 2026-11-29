@@ -53,13 +53,22 @@ async function sheetButton(page, label) {
   await page.locator('#sheetActions .btn', { hasText: label }).click();
 }
 
+// Finish the workout. A fresh context has never been backed up, so the app asks
+// for a backup right after; check that it does, then say not now.
+async function finishWorkout(page) {
+  await page.locator('#btnFinish').click();
+  await sheetButton(page, 'Save to log and reset');
+  await page.locator('#sheetTitle', { hasText: 'Back up your log' }).waitFor();
+  await sheetButton(page, 'Not now');
+  await page.locator('#sheet').waitFor({ state: 'hidden' }).catch(() => {});
+}
+
 async function logOneSet(page) {
   await page.locator('[data-act="tab"][data-tab="A"]').click();
   const set = page.locator('[data-act="set-toggle"][data-ex="a1"][data-i="0"]');
   await set.click();
   assert.equal(await set.getAttribute('aria-pressed'), 'true');
-  await page.locator('#btnFinish').click();
-  await sheetButton(page, 'Save to log and reset');
+  await finishWorkout(page);
 }
 
 test('loads, logs a set, and keeps it after a reload', async () => {
@@ -80,10 +89,10 @@ test('a backup restores the log and check-ins after erasing everything', async (
 
   await page.locator('#navLog').click();
   await page.locator('.sec-head [data-act="body-add"]').click();
-  await page.fill('#ckBw', '185.4');
-  await page.fill('#ckWaist', '36');
+  await page.fill('#ck-bw', '185.4');
+  await page.fill('#ck-waist', '36');
   await sheetButton(page, 'Save check-in');
-  assert.match(await page.locator('.body-sec').innerText(), /185\.4/);
+  assert.match(await page.locator('.body-sec[aria-label="Body"]').innerText(), /185\.4/);
 
   await page.locator('#navSet').click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.data-acts [data-act="backup"]').click()]);
@@ -195,8 +204,7 @@ test('an easy day logs the activity and mobility work', async () => {
   await page.locator('[data-act="mob-toggle"][data-k="m1"]').click();
   await page.locator('[data-act="mob-toggle"][data-k="m2"]').click();
   assert.equal(await page.locator('#progN').innerText(), '2/8');
-  await page.locator('#btnFinish').click();
-  await sheetButton(page, 'Save to log and reset');
+  await finishWorkout(page);
   await page.locator('#navLog').click();
   const sess = page.locator('.sess').first();
   assert.match(await sess.innerText(), /Easy day · swim/);
@@ -243,6 +251,100 @@ test('a new version of the page shows on the next launch', async () => {
   await context.setOffline(true);
   await page.reload();
   assert.match(await page.locator('.wordmark').innerText(), /RECOMP/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('a lift tile opens its progress chart', async () => {
+  const { context, page, errors } = await open();
+  await logOneSet(page);
+  await page.locator('#navLog').click();
+  await page.locator('[data-act="chart"][data-key="lift:a1"]').click();
+  await page.locator('#sheetTitle', { hasText: 'Progress' }).waitFor();
+  assert.equal(await page.locator('#sheetBody svg').count(), 1);
+  assert.match(await page.locator('#sheetBody .ch-stats').innerText(), /start/i);
+  await page.locator('#chartPick').selectOption('body:waist');
+  assert.match(await page.locator('#sheetBody').innerText(), /Nothing logged for Waist/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('an exercise swap lasts for the day, logs, and can be kept', async () => {
+  const { context, page, errors } = await open();
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  await page.locator('[data-act="swap-open"][data-ex="a1"]').click();
+  await page.locator('[data-sheet="alt:alt_hack"]').click();
+  await page.locator('#ex-alt_hack').waitFor();
+  assert.equal(await page.locator('#ex-a1').count(), 0);
+  assert.equal(await page.locator('#wt-alt_hack').inputValue(), '140');
+  assert.match(await page.locator('#ex-alt_hack').innerText(), /instead of Back squat/);
+  await page.locator('[data-act="set-toggle"][data-ex="alt_hack"][data-i="0"]').click();
+  await finishWorkout(page);
+  // The swap was for today only: the next Day A is back to the squat.
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  await page.locator('#ex-a1').waitFor();
+  const logged = await page.evaluate(() => JSON.parse(localStorage.getItem('recomp-training-log.v1')).sessions[0].ex[0]);
+  assert.equal(logged.id, 'alt_hack');
+  assert.equal(logged.swapOf, 'a1');
+
+  await page.locator('[data-act="swap-open"][data-ex="a1"]').click();
+  await page.locator('[data-sheet="alt:alt_hack"]').click();
+  await page.locator('[data-act="swap-open"][data-ex="alt_hack"]').click();
+  await sheetButton(page, 'Keep Hack squat in the program');
+  await page.reload();
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  await page.locator('#ex-alt_hack').waitFor();
+  assert.equal(await page.locator('#ex-alt_hack').innerText().then((t) => /instead of/.test(t)), false);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// A 2x2 red PNG.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+
+test('a check-in keeps extra measurements and a photo, and backs them up', async () => {
+  const { context, page, errors } = await open();
+  await page.locator('#navLog').click();
+  await page.locator('.sec-head [data-act="body-add"]').click();
+  await page.fill('#ck-bw', '186');
+  await page.locator('details.more summary').click();
+  await page.fill('#ck-bf', '21.5');
+  await page.locator('#ckPh-front').setInputFiles({ name: 'front.png', mimeType: 'image/png', buffer: PNG });
+  await page.locator('#ckPv-front img').waitFor();
+  await sheetButton(page, 'Save check-in');
+  await page.locator('.body-sec[aria-label="Progress photos"] img').waitFor();
+  assert.match(await page.locator('.body-sec[aria-label="Body"]').innerText(), /21\.5/);
+
+  await page.locator('#navSet').click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.data-acts [data-act="backup"]').click()]);
+  const data = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  assert.equal(data.measures[0].bf, 21.5);
+  assert.equal(data.photos.length, 1);
+  assert.match(data.photos[0].data, /^data:image\/jpeg;base64,/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('an automatic snapshot brings back a log after erasing everything', async () => {
+  const { context, page, errors } = await open();
+  await logOneSet(page);
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="erase"]').click();
+  await sheetButton(page, 'Erase everything');
+  // The snapshot is written to IndexedDB in the background.
+  await page.waitForFunction(() => new Promise((ok) => {
+    const r = indexedDB.open('recomp-log');
+    r.onsuccess = () => { const g = r.result.transaction('snaps').objectStore('snaps').getAll(); g.onsuccess = () => ok(g.result.some((x) => x.reason === 'before erasing everything')); };
+  }));
+  await page.locator('#navSet').click();
+  await page.locator('[data-act="snaps"]').click();
+  const key = await page.locator('#sheetBody .swap-row', { hasText: 'before erasing everything' }).getAttribute('data-sheet');
+  const row = page.locator('#sheetBody [data-sheet="' + key + '"]');
+  await row.click();
+  assert.match(await row.innerText(), /Tap again/);
+  await row.click();
+  await page.locator('#navLog').click();
+  assert.equal(await page.locator('.sess').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
 });
