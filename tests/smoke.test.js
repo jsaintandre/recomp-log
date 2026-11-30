@@ -348,3 +348,148 @@ test('an automatic snapshot brings back a log after erasing everything', async (
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('a saved Life Time program gets the plank on both upper days, once', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await context.addInitScript(() => {
+    if (localStorage.getItem('recomp-training-log.v1')) return;
+    const curl = { id: 'b5', name: 'Incline dumbbell curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5 };
+    localStorage.setItem('recomp-training-log.v1', JSON.stringify({
+      S: { v: 1, active: 'lifetime', program: { U1: [curl], U2: [curl] }, weights: {}, days: {}, settings: { introSeen: true } }
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  assert.match(await page.locator('#ex-a6 h3').innerText(), /Plank/);
+  await page.locator('[data-act="tab"][data-tab="U2"]').click();
+  assert.match(await page.locator('#ex-a6 h3').innerText(), /Plank/);
+  assert.equal(await page.locator('[id="ex-a6"]').count(), 1);
+
+  // Remove it from Mon in the editor; a reload must not bring it back.
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  await page.locator('[data-act="ex-edit"][data-ex="a6"]').click();
+  await page.locator('[data-sheet="remove"]').click();
+  await page.locator('[data-sheet="remove"]', { hasText: 'Tap again' }).click();
+  await page.locator('#ex-a6').waitFor({ state: 'detached' });
+  await page.reload();
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  assert.equal(await page.locator('#ex-a6').count(), 0);
+  await page.locator('[data-act="tab"][data-tab="U2"]').click();
+  assert.equal(await page.locator('#ex-a6').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('adds, customizes, replaces and deletes exercises', async () => {
+  const { context, page, errors } = await open();
+  const prog = () => page.locator('section.ex').evaluateAll((els) => els.map((e) => e.id));
+  const before = await prog();
+
+  // Cancelling an add leaves the day as it was.
+  await page.locator('[data-act="ex-add"]').click();
+  await sheetButton(page, 'Cancel');
+  assert.deepEqual(await prog(), before);
+
+  // A name is required for your own exercise.
+  await page.locator('[data-act="ex-add"]').click();
+  await sheetButton(page, 'Add to Day A');
+  assert.ok(await page.locator('#sheet').isVisible());
+  assert.match(await page.locator('#edPickHelp').textContent(), /name/);
+
+  // Your own timed exercise: seconds instead of reps, no weight.
+  await page.fill('#edName', 'Side plank');
+  await page.selectOption('#edKind', 'time');
+  assert.equal(await page.locator('#edMinLab').textContent(), 'Seconds, low');
+  assert.ok(await page.locator('#edWtWrap').isHidden());
+  await page.fill('#edSets', '2');
+  await page.fill('#edMin', '20');
+  await page.fill('#edMax', '40');
+  await sheetButton(page, 'Add to Day A');
+  const card = page.locator('section.ex', { hasText: 'Side plank' });
+  await card.waitFor();
+  assert.match(await card.locator('.ex-spec').textContent(), /2 × 20–40 sec/);
+
+  // Pick one from the list, with a starting weight.
+  await page.locator('[data-act="ex-add"]').click();
+  await page.selectOption('#edPick', 'alt_cablelat');
+  assert.equal(await page.inputValue('#edName'), 'Cable lateral raise');
+  await page.fill('#edWt', '15');
+  await sheetButton(page, 'Add to Day A');
+  await page.locator('#ex-alt_cablelat').waitFor();
+  assert.equal(await page.inputValue('#wt-alt_cablelat'), '15');
+
+  // Replace the squat with the hack squat, then undo.
+  await page.locator('[data-act="ex-edit"][data-ex="a1"]').click();
+  await page.selectOption('#edPick', 'alt_hack');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-alt_hack').waitFor();
+  assert.equal(await page.locator('#ex-a1').count(), 0);
+  await page.locator('#toastUndo').click();
+  await page.locator('#ex-a1').waitFor();
+
+  // Renaming keeps the same lift.
+  await page.locator('[data-act="ex-edit"][data-ex="a2"]').click();
+  await page.fill('#edName', 'DB bench');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-a2 h3', { hasText: 'DB bench' }).waitFor();
+
+  // Delete, and it stays deleted after a reload.
+  await card.locator('[data-act="ex-edit"]').click();
+  await page.locator('[data-sheet="remove"]').click();
+  await page.locator('[data-sheet="remove"]', { hasText: 'Tap again' }).click();
+  await card.waitFor({ state: 'detached' });
+  await page.reload();
+  await page.locator('.wordmark').waitFor();
+  assert.equal(await page.locator('section.ex', { hasText: 'Side plank' }).count(), 0);
+  assert.equal(await page.locator('#ex-alt_cablelat').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('supersets, copying to other days, easy-day exercises and daily suggestions', async () => {
+  const { context, page, errors } = await open();
+
+  // Superset the deadlift with the lateral raise: no rest between them.
+  await page.locator('[data-act="ex-edit"][data-ex="a4"]').click();
+  await page.check('#edSs');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-a4 .ss-tag').waitFor();
+  await page.locator('#ex-a4 .set-check').first().click();
+  assert.ok(await page.locator('#rest').isHidden());
+  await page.locator('#ex-a5 .set-check').first().click();
+  assert.ok(await page.locator('#rest').isVisible());
+
+  // Cardio and suggestions sit at the end of the day and are logged.
+  await page.locator('[data-act="extra-toggle"][data-day="A"][data-k="cardio"]').click();
+  assert.equal(await page.locator('[data-act="extra-toggle"][data-k="cardio"]').getAttribute('aria-pressed'), 'true');
+
+  // Add one exercise to Day A, Day B and the cardio day in one go.
+  await page.locator('[data-act="ex-add"]').click();
+  await page.selectOption('#edPick', 'alt_deadbug');
+  await page.check('[data-copy="B"]');
+  await page.check('[data-copy="cardio"]');
+  await sheetButton(page, 'Add to Day A');
+  await page.locator('#ex-alt_deadbug').waitFor();
+
+  await page.locator('[data-act="tab"][data-tab="cardio"]').click();
+  await page.locator('#ex-alt_deadbug .set-check').first().click();
+  await page.locator('[data-act="extra-toggle"][data-day="cardio"][data-k="steps"]').click();
+  await finishWorkout(page);
+  const last = await page.evaluate(() => JSON.parse(localStorage.getItem('recomp-training-log.v1')).sessions.slice(-1)[0]);
+  assert.equal(last.type, 'cardio');
+  assert.equal(last.ex[0].id, 'alt_deadbug');
+  assert.deepEqual(last.extra, ['steps']);
+
+  await page.reload();
+  await page.locator('.wordmark').waitFor();
+  await page.locator('[data-act="tab"][data-tab="B"]').click();
+  assert.equal(await page.locator('#ex-alt_deadbug').count(), 1);
+  await page.locator('[data-act="tab"][data-tab="C"]').click();
+  assert.equal(await page.locator('#ex-alt_deadbug').count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
