@@ -525,7 +525,7 @@ button.trend { width: 100%; text-align: left; font: inherit; color: inherit; }
 'use strict';
 
 /* ---------- Program ---------- */
-var APP_VERSION = '1.4';
+var APP_VERSION = '1.5';
 /* Programs. Each one owns its own workout days; the active one sets the tabs.
    Exercise ids are shared where the lift is the same, so a squat logged in one
    program carries its weight and history into the other. */
@@ -596,7 +596,8 @@ var DEFAULT_PROGRAM = {
     { id: 'b2', name: 'Overhead press (barbell or DB)', kind: 'barbell', sets: 3, min: 6, max: 10, rest: 120, inc: 5, w0: 95 },
     { id: 'b3', name: 'Lat pulldown', kind: 'machine', sets: 3, min: 8, max: 12, rest: 120, inc: 5, w0: 185 },
     { id: 'b5', name: 'Incline dumbbell curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 25 },
-    { id: 'c6', name: 'Triceps rope pushdown', kind: 'machine', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 60 }
+    { id: 'c6', name: 'Triceps rope pushdown', kind: 'machine', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 60 },
+    { id: 'a6', name: 'Plank', kind: 'time', sets: 3, min: 30, max: 60, rest: 60, inc: 5, w0: null }
   ],
   L1: [
     { id: 'a1', name: 'Back squat', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 10, w0: 205 },
@@ -612,7 +613,8 @@ var DEFAULT_PROGRAM = {
     { id: 'lt_npd', name: 'Neutral-grip pulldown', kind: 'machine', sets: 3, min: 10, max: 15, rest: 90, inc: 5, w0: 140 },
     { id: 'a5', name: 'Lateral raise', kind: 'dumbbell', sets: 3, min: 12, max: 20, rest: 60, inc: 5, w0: 15 },
     { id: 'c5', name: 'Face pull', kind: 'machine', sets: 2, min: 15, max: 20, rest: 60, inc: 5, w0: null },
-    { id: 'lt_hammer', name: 'Hammer curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 25 }
+    { id: 'lt_hammer', name: 'Hammer curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5, w0: 25 },
+    { id: 'a6', name: 'Plank', kind: 'time', sets: 3, min: 30, max: 60, rest: 60, inc: 5, w0: null }
   ],
   L2: [
     { id: 'b1', name: 'Deadlift (trap bar or conventional)', kind: 'barbell', sets: 3, min: 4, max: 6, rest: 180, inc: 10, w0: 245 },
@@ -623,6 +625,14 @@ var DEFAULT_PROGRAM = {
     { id: 'c7', name: 'Hanging knee raise', kind: 'bodyweight', sets: 3, min: 10, max: 15, rest: 60, inc: 5, w0: null }
   ]
 };
+/* Lifts added to the default program after it shipped. A phone keeps its own
+   copy of the program, so each one is added to that copy once, at the end of
+   its day, unless the day already has it. Removing it afterwards keeps it
+   removed. Keys are never reused. */
+var PROGRAM_ADDS = [
+  { key: 'u1-plank', day: 'U1', id: 'a6' },
+  { key: 'u2-plank', day: 'U2', id: 'a6' }
+];
 /* Exercise swaps. Each group holds lifts that train the same thing with
    different equipment, for when a machine or bench is taken. A swap lasts for
    the day; it can also be made permanent. Swapped lifts keep their own weights
@@ -778,7 +788,9 @@ function defaultState() {
   DAYS.forEach(function (d) {
     program[d] = DEFAULT_PROGRAM[d].map(function (e) { weights[e.id] = e.w0 == null ? null : e.w0; return normEx(e); });
   });
-  return { v: 1, updatedAt: 0, active: 'recomp', program: program, weights: weights, days: emptyDays(), settings: defaultSettings() };
+  var settings = defaultSettings();
+  settings.added = PROGRAM_ADDS.map(function (a) { return a.key; });
+  return { v: 1, updatedAt: 0, active: 'recomp', program: program, weights: weights, days: emptyDays(), settings: settings };
 }
 function normalizeState(s) {
   var d = defaultState();
@@ -800,6 +812,16 @@ function normalizeState(s) {
       seen[e.id] = true; return true;
     }).map(normEx);
   });
+  var added = Array.isArray(out.settings.added) ? out.settings.added.filter(function (k) { return typeof k === 'string'; }) : [];
+  PROGRAM_ADDS.forEach(function (a) {
+    if (added.indexOf(a.key) >= 0) return;
+    added.push(a.key);
+    var l = out.program[a.day], def = null;
+    if (l.some(function (e) { return e.id === a.id; })) return;
+    DEFAULT_PROGRAM[a.day].forEach(function (e) { if (e.id === a.id) def = e; });
+    if (def) l.push(normEx(def));
+  });
+  out.settings.added = added;
   var sw = isObj(s.weights) ? s.weights : {};
   Object.keys(sw).forEach(function (k) { out.weights[k] = numOrNull(sw[k]); });
   DAYS.forEach(function (day) {

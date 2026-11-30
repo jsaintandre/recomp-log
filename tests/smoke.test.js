@@ -348,3 +348,38 @@ test('an automatic snapshot brings back a log after erasing everything', async (
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('a saved Life Time program gets the plank on both upper days, once', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await context.addInitScript(() => {
+    if (localStorage.getItem('recomp-training-log.v1')) return;
+    const curl = { id: 'b5', name: 'Incline dumbbell curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5 };
+    localStorage.setItem('recomp-training-log.v1', JSON.stringify({
+      S: { v: 1, active: 'lifetime', program: { U1: [curl], U2: [curl] }, weights: {}, days: {}, settings: { introSeen: true } }
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  assert.match(await page.locator('#ex-a6 h3').innerText(), /Plank/);
+  await page.locator('[data-act="tab"][data-tab="U2"]').click();
+  assert.match(await page.locator('#ex-a6 h3').innerText(), /Plank/);
+  assert.equal(await page.locator('[id="ex-a6"]').count(), 1);
+
+  // Remove it from Mon in the editor; a reload must not bring it back.
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  await page.locator('[data-act="ex-edit"][data-ex="a6"]').click();
+  await page.locator('[data-sheet="remove"]').click();
+  await page.locator('[data-sheet="remove"]', { hasText: 'Tap again' }).click();
+  await page.locator('#ex-a6').waitFor({ state: 'detached' });
+  await page.reload();
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  assert.equal(await page.locator('#ex-a6').count(), 0);
+  await page.locator('[data-act="tab"][data-tab="U2"]').click();
+  assert.equal(await page.locator('#ex-a6').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
