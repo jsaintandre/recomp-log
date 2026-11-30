@@ -3,7 +3,7 @@
 // copy is used when there is no signal, or when the network takes longer than
 // a few seconds. Icons and fonts are served from the cache and refreshed in the
 // background.
-var APP_CACHE = 'recomp-app-v3';
+var APP_CACHE = 'recomp-app-v4';
 var FONT_CACHE = 'recomp-fonts-v1';
 var APP_FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 var NETWORK_WAIT_MS = 3000;

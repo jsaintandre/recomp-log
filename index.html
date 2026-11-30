@@ -525,7 +525,7 @@ button.trend { width: 100%; text-align: left; font: inherit; color: inherit; }
 'use strict';
 
 /* ---------- Program ---------- */
-var APP_VERSION = '1.5';
+var APP_VERSION = '1.6';
 /* Programs. Each one owns its own workout days; the active one sets the tabs.
    Exercise ids are shared where the lift is the same, so a squat logged in one
    program carries its weight and history into the other. */
@@ -2172,73 +2172,165 @@ function deleteSession(id) {
 }
 
 /* Editing the program */
-function openEdit(day, id, isNew) {
-  var ex = findEx(day, id); if (!ex) return;
-  var list = S.program[day], idx = list.indexOf(ex);
-  var rests = REST_OPTS.indexOf(ex.rest) >= 0 ? REST_OPTS : REST_OPTS.concat([ex.rest]).sort(function (a, b) { return a - b; });
-  function opt(v, cur, lab) { return '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }
+/* Every exercise the app knows: the default lifts of both programs, the swap
+   alternatives, and any custom ones the user has made. Picking one from the
+   list uses its id, so its weights and history come with it. */
+function exLibrary() {
+  var out = {}, order = [];
+  function put(id, e) { if (!id || out[id]) return; out[id] = { id: id, name: e.name, kind: KINDS[e.kind] ? e.kind : 'machine', inc: e.inc, perSide: !!e.perSide, w0: e.w0, sets: e.sets, min: e.min, max: e.max, rest: e.rest }; order.push(id); }
+  DAYS.forEach(function (d) { (S.program[d] || []).forEach(function (e) { put(e.id, e); }); });
+  Object.keys(DEFAULT_PROGRAM).forEach(function (d) { DEFAULT_PROGRAM[d].forEach(function (e) { put(e.id, e); }); });
+  Object.keys(ALT_EX).forEach(function (id) { put(id, ALT_EX[id]); });
+  return order.map(function (id) { return out[id]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+function openEdit(day, id) {
+  var isNew = !id;
+  var list = S.program[day], ex = isNew ? null : findEx(day, id);
+  if (!isNew && !ex) return;
+  var idx = isNew ? -1 : list.indexOf(ex);
+  var draft = ex ? clone(ex) : normEx({ id: '', name: '', kind: 'machine', sets: 3, min: 8, max: 12, rest: 90, inc: 5 });
+  if (isNew) draft.name = '';
+  var inDay = {};
+  list.forEach(function (e) { if (!ex || e.id !== ex.id) inDay[e.id] = 1; });
+  var lib = exLibrary().filter(function (e) { return !inDay[e.id]; });
+  var w = ex ? numOrNull(S.weights[ex.id]) : null;
+  function opt(v, cur, lab) { return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }
   openSheet({
-    title: isNew ? 'New exercise' : 'Edit exercise',
+    title: isNew ? 'Add exercise' : 'Edit exercise',
     body:
-      '<label class="field"><span>Name</span><input id="edName" type="text" maxlength="80" autocomplete="off" value="' + esc(ex.name) + '"></label>' +
-      '<div class="field-row"><label class="field"><span>Equipment</span><select id="edKind">' + Object.keys(KINDS).map(function (k) { return opt(k, ex.kind, KINDS[k]); }).join('') + '</select></label>' +
-      '<label class="field"><span>Sets</span><input id="edSets" type="number" inputmode="numeric" min="1" max="10" value="' + ex.sets + '"></label></div>' +
-      '<div class="field-row"><label class="field"><span>Reps (or seconds) low</span><input id="edMin" type="number" inputmode="numeric" min="1" max="600" value="' + ex.min + '"></label>' +
-      '<label class="field"><span>High</span><input id="edMax" type="number" inputmode="numeric" min="1" max="600" value="' + ex.max + '"></label></div>' +
-      '<div class="field-row"><label class="field"><span>Rest</span><select id="edRest">' + rests.map(function (r) { return opt(r, ex.rest, fmtClock(r)); }).join('') + '</select></label>' +
-      '<label class="field"><span>Weight jump</span><select id="edInc">' + INC_OPTS.map(function (v) { return opt(v, ex.inc, v + ' lb'); }).join('') + '</select></label></div>' +
-      '<label class="check-field"><input id="edSide" type="checkbox"' + (ex.perSide ? ' checked' : '') + '><span>Reps count per leg or side</span></label>' +
-      '<label class="field"><span>Cue (optional)</span><input id="edNote" type="text" maxlength="120" autocomplete="off" value="' + esc(ex.note) + '" placeholder="Pause at the bottom"></label>' +
-      (isNew ? '' : '<div class="edit-move"><button type="button" class="btn ghost sm" data-sheet="up"' + (idx === 0 ? ' disabled' : '') + '>Move up</button><button type="button" class="btn ghost sm" data-sheet="down"' + (idx === list.length - 1 ? ' disabled' : '') + '>Move down</button><button type="button" class="btn danger-ghost sm" data-sheet="remove">Remove</button></div>'),
+      '<label class="field"><span>' + (isNew ? 'Pick one' : 'Exercise') + '</span><select id="edPick">' +
+        opt('', isNew ? '' : '-', isNew ? 'My own exercise (type a name below)' : 'Replace with my own exercise') +
+        lib.map(function (e) { return opt(e.id, ex ? ex.id : '-', e.name); }).join('') + '</select></label>' +
+      '<p class="sheet-help" id="edPickHelp"></p>' +
+      '<label class="field"><span>Name</span><input id="edName" type="text" maxlength="80" autocomplete="off" value="' + esc(draft.name) + '" placeholder="Cable face pull"></label>' +
+      '<div class="field-row"><label class="field"><span>Equipment</span><select id="edKind">' + Object.keys(KINDS).map(function (k) { return opt(k, draft.kind, KINDS[k]); }).join('') + '</select></label>' +
+      '<label class="field"><span>Sets</span><input id="edSets" type="number" inputmode="numeric" min="1" max="10" value="' + draft.sets + '"></label></div>' +
+      '<div class="field-row"><label class="field"><span id="edMinLab">Reps, low</span><input id="edMin" type="number" inputmode="numeric" min="1" max="600" value="' + draft.min + '"></label>' +
+      '<label class="field"><span id="edMaxLab">Reps, high</span><input id="edMax" type="number" inputmode="numeric" min="1" max="600" value="' + draft.max + '"></label></div>' +
+      '<div class="field-row"><label class="field"><span>Rest</span><select id="edRest">' + restOpts(draft.rest).map(function (r) { return opt(r, draft.rest, fmtClock(r)); }).join('') + '</select></label>' +
+      '<label class="field" id="edWtWrap"><span>Weight (lb)</span><input id="edWt" type="text" inputmode="decimal" autocomplete="off" value="' + (w == null ? '' : fmtW(w)) + '" placeholder="–"></label></div>' +
+      '<div class="field-row" id="edIncWrap"><label class="field"><span>Weight jump</span><select id="edInc">' + INC_OPTS.map(function (v) { return opt(v, draft.inc, v + ' lb'); }).join('') + '</select></label><span></span></div>' +
+      '<label class="check-field"><input id="edSide" type="checkbox"' + (draft.perSide ? ' checked' : '') + '><span>Count each arm, leg or side separately</span></label>' +
+      '<label class="field"><span>Cue (optional)</span><input id="edNote" type="text" maxlength="120" autocomplete="off" value="' + esc(draft.note) + '" placeholder="Pause at the bottom"></label>' +
+      (isNew ? '' : '<div class="edit-move"><button type="button" class="btn ghost sm" data-sheet="up"' + (idx === 0 ? ' disabled' : '') + '>Move up</button><button type="button" class="btn ghost sm" data-sheet="down"' + (idx === list.length - 1 ? ' disabled' : '') + '>Move down</button><button type="button" class="btn danger-ghost sm" data-sheet="remove">Delete from ' + esc(dayLabel(day)) + '</button></div>'),
     actions: [
-      { label: isNew ? 'Add exercise' : 'Save changes', kind: 'primary', fn: function () { applyEdit(day, id); commit(); } },
+      { label: isNew ? 'Add to ' + dayLabel(day) : 'Save changes', kind: 'primary', fn: function () { return saveEdit(day, ex ? ex.id : null); } },
       { label: 'Cancel' }
     ],
-    onCancel: isNew ? function () { removeExercise(day, id, true); } : null,
     onClick: function (k, btn) {
       var l = S.program[day], i = -1;
-      l.forEach(function (e, n) { if (e.id === id) i = n; });
+      l.forEach(function (e, n) { if (ex && e.id === ex.id) i = n; });
       if (i < 0) return;
       if (k === 'up' || k === 'down') {
         var j = k === 'up' ? i - 1 : i + 1;
         if (j < 0 || j >= l.length) return;
-        applyEdit(day, id);
+        if (saveEdit(day, ex.id, true) === true) return;
         var t = l[i]; l[i] = l[j]; l[j] = t;
         closeSheet(); commit(); toast(k === 'up' ? 'Moved up.' : 'Moved down.');
       } else if (k === 'remove') {
-        if (btn.dataset.armed) { closeSheet(); removeExercise(day, id); }
-        else { btn.dataset.armed = '1'; btn.textContent = 'Tap again to remove'; }
+        if (btn.dataset.armed) { closeSheet(); removeExercise(day, ex.id); }
+        else { btn.dataset.armed = '1'; btn.textContent = 'Tap again to delete'; }
       }
     }
   });
+  sheetCtx.edit = { day: day, origId: ex ? ex.id : null, origName: ex ? ex.name : '', lib: lib };
+  syncEditForm();
 }
-function applyEdit(day, id) {
-  var ex = findEx(day, id); if (!ex) return;
-  var min = clampInt($('#edMin').value, 1, 600, ex.min), max = clampInt($('#edMax').value, 1, 600, ex.max);
+function restOpts(cur) { return REST_OPTS.indexOf(cur) >= 0 ? REST_OPTS : REST_OPTS.concat([cur]).sort(function (a, b) { return a - b; }); }
+/* Shows only the fields that apply: seconds for a timed hold, weight for
+   loaded lifts, and what picking from the list does to history. */
+function syncEditForm() {
+  var c = sheetCtx && sheetCtx.edit; if (!c) return;
+  var kind = $('#edKind').value, timed = kind === 'time', loaded = kind !== 'bodyweight' && !timed, pick = $('#edPick').value;
+  $('#edMinLab').textContent = timed ? 'Seconds, low' : 'Reps, low';
+  $('#edMaxLab').textContent = timed ? 'Seconds, high' : 'Reps, high';
+  $('#edWtWrap').hidden = !loaded;
+  $('#edIncWrap').hidden = !loaded;
+  $('#edWtWrap span').textContent = kind === 'dumbbell' ? 'Weight (lb each)' : 'Weight (lb)';
+  var help = '';
+  if (c.origId && pick !== c.origId) help = pick ? 'Replaces ' + c.origName + ' on this day. The new one keeps its own weights and history.' : 'Replaces ' + c.origName + ' with a new exercise that starts its own history. To just rename it, change the name and leave this as is.';
+  else if (!c.origId && pick) { var lp = lastPerf(pick); help = lp ? 'You last did this ' + fmtDay(lp.date) + '. Its weights and history come with it.' : ''; }
+  $('#edPickHelp').textContent = help;
+  $('#edPickHelp').hidden = !help;
+}
+/* Picking from the list fills in that exercise's details. */
+function onEditPick() {
+  var c = sheetCtx && sheetCtx.edit; if (!c) return;
+  var id = $('#edPick').value, e = null;
+  c.lib.forEach(function (x) { if (x.id === id) e = x; });
+  if (e) {
+    $('#edName').value = e.name;
+    $('#edKind').value = e.kind;
+    $('#edInc').value = String(INC_OPTS.indexOf(Number(e.inc)) >= 0 ? Number(e.inc) : 5);
+    $('#edSide').checked = e.perSide;
+    var w = id in S.weights ? numOrNull(S.weights[id]) : numOrNull(e.w0);
+    $('#edWt').value = w == null ? '' : fmtW(w);
+    if (!c.origId && e.sets) {
+      $('#edSets').value = e.sets; $('#edMin').value = e.min; $('#edMax').value = e.max;
+      var r = clampInt(e.rest, 0, 900, 90);
+      $('#edRest').innerHTML = restOpts(r).map(function (v) { return '<option value="' + v + '"' + (v === r ? ' selected' : '') + '>' + fmtClock(v) + '</option>'; }).join('');
+    }
+  } else if (c.origId) {
+    $('#edName').value = c.origName;
+  } else {
+    $('#edName').value = '';
+  }
+  syncEditForm();
+}
+/* Saves the form. Returns true to keep the sheet open when something needs fixing. */
+function saveEdit(day, origId, quiet) {
+  var l = S.program[day], name = ($('#edName').value || '').trim(), pick = $('#edPick').value;
+  if (!name) { var f = $('#edName'); f.focus(); f.setAttribute('aria-invalid', 'true'); $('#edPickHelp').textContent = 'Give it a name first.'; $('#edPickHelp').hidden = false; return true; }
+  // Picking from the list means that lift; leaving it blank makes a new one of your own.
+  var id = pick || 'x' + Date.now().toString(36) + rand();
+  if (l.some(function (e) { return e.id === id && e.id !== origId; })) { $('#edPickHelp').textContent = 'That exercise is already on this day.'; $('#edPickHelp').hidden = false; return true; }
+  var min = clampInt($('#edMin').value, 1, 600, 8), max = clampInt($('#edMax').value, 1, 600, 12);
   if (max < min) { var t = min; min = max; max = t; }
-  var next = normEx({ id: ex.id, name: ($('#edName').value || '').trim() || ex.name, kind: $('#edKind').value, sets: $('#edSets').value, min: min, max: max, rest: Number($('#edRest').value), inc: Number($('#edInc').value), perSide: $('#edSide').checked, note: ($('#edNote').value || '').trim() });
-  Object.keys(next).forEach(function (k) { ex[k] = next[k]; });
+  var cur = origId ? findEx(day, origId) : null;
+  var next = normEx({ id: id, name: name, kind: $('#edKind').value, sets: $('#edSets').value, min: min, max: max, rest: Number($('#edRest').value), inc: Number($('#edInc').value), perSide: $('#edSide').checked, note: ($('#edNote').value || '').trim() });
+  var loaded = next.kind !== 'bodyweight' && next.kind !== 'time';
+  var wt = parseWeight($('#edWt').value);
+  var prev = { program: clone(l), days: clone(S.days[day]), weights: clone(S.weights) };
+  if (loaded) S.weights[id] = $('#edWt').value.trim() === '' ? (id in S.weights ? S.weights[id] : null) : wt;
+  else if (!(id in S.weights)) S.weights[id] = null;
+  var ds = S.days[day];
+  if (cur) {
+    var i = l.indexOf(cur);
+    l[i] = next;
+    if (id !== origId) {
+      // Today's logged sets move with the slot; a swap for the old one no longer applies.
+      if (ds.sets[origId] && !ds.sets[id]) ds.sets[id] = ds.sets[origId];
+      delete ds.sets[origId];
+      if (ds.swap) delete ds.swap[origId];
+    }
+  } else {
+    l.push(next);
+  }
+  if (quiet) return false;
+  closeSheet();
+  commit();
+  var undo = function () { S.program[day] = prev.program; S.days[day] = prev.days; S.weights = prev.weights; commit(); };
+  if (!cur) { toast('Added ' + next.name + ' to ' + dayLabel(day) + '.', undo); var el = document.getElementById('ex-' + id); if (el) el.scrollIntoView({ block: 'center' }); }
+  else if (id !== origId) toast('Replaced ' + cur.name + ' with ' + next.name + '.', undo);
+  else toast('Saved.');
+  return false;
 }
 function removeExercise(day, id, silent) {
   var l = S.program[day], i = -1;
   l.forEach(function (e, n) { if (e.id === id) i = n; });
   if (i < 0) return;
-  var removed = l.splice(i, 1)[0], prevSets = S.days[day].sets[id];
+  var removed = l.splice(i, 1)[0], prevSets = S.days[day].sets[id], prevSwap = S.days[day].swap && S.days[day].swap[id];
   delete S.days[day].sets[id];
+  if (prevSwap) delete S.days[day].swap[id];
   commit();
-  if (!silent) toast('Removed ' + removed.name + '.', function () {
+  if (!silent) toast('Deleted ' + removed.name + ' from ' + dayLabel(day) + '.', function () {
     S.program[day].splice(Math.min(i, S.program[day].length), 0, removed);
     if (prevSets) S.days[day].sets[id] = prevSets;
+    if (prevSwap) S.days[day].swap[id] = prevSwap;
     commit();
   });
 }
-function addExercise(day) {
-  var id = day.toLowerCase() + 'x' + rand();
-  S.program[day].push(normEx({ id: id, name: 'New exercise', kind: 'machine', sets: 3, min: 8, max: 12, rest: 90, inc: 5 }));
-  S.weights[id] = null;
-  commit();
-  openEdit(day, id, true);
-}
+function addExercise(day) { openEdit(day, null); }
 function openRestoreProgram() {
   openSheet({
     title: 'Restore the program',
@@ -2579,7 +2671,7 @@ document.addEventListener('click', function (e) {
     case 'ck-later': U.ckSnooze = ymd(Date.now()); saveLocal(); renderMain(); break;
     case 'warm-toggle': toggleWarm(day, el.dataset.k); break;
     case 'warm-collapse': U.warmOpen[day] = el.getAttribute('aria-expanded') !== 'true'; saveLocal(); renderMain(); break;
-    case 'ex-edit': openEdit(day, id, false); break;
+    case 'ex-edit': openEdit(day, id); break;
     case 'ex-add': addExercise(day); break;
     case 'finish': openFinish(day || U.tab); break;
     case 'reset': openReset(day || U.tab); break;
@@ -2615,6 +2707,8 @@ document.addEventListener('change', function (e) {
   if (t.id === 'chartPick') { U.chart.key = t.value; refreshChart(); return; }
   if (t.id === 'cmpA' || t.id === 'cmpB') { U.cmp[t.id === 'cmpA' ? 'a' : 'b'] = t.value; refreshCompare(); return; }
   if (t.id && t.id.indexOf('ckPh-') === 0) { previewPick(t); return; }
+  if (t.id === 'edPick') { onEditPick(); return; }
+  if (t.id === 'edKind') { syncEditForm(); return; }
   if (t.id === 'rampPct') { var pv = document.getElementById('rampPrev'); if (pv) pv.innerHTML = rampPreview(Number(t.value)); return; }
   if (t.id === 'restoreInput') { var file = t.files && t.files[0]; t.value = ''; readBackup(file); }
 });

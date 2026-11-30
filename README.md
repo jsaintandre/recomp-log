@@ -26,6 +26,12 @@ Log a check-in once a week from Your log. Body weight and waist are up front. Mo
 
 Tap any tile in Your log, for a lift or a body measurement, to open its chart. Lifts can show working weight, estimated 1-rep max or volume, over 1 month, 3 months or all time. Deload weeks are left out of lift charts.
 
+## Adding and changing exercises
+
+Tap + Add an exercise at the bottom of a day. Pick one from the list to bring its weights and history with it, or type a name for your own. Set the equipment, sets, reps (or seconds for a timed hold like a plank), rest, starting weight and weight jump, and whether reps count per side.
+
+Tap the ⋯ on any exercise to change it. Changing the name keeps the same lift and its history. Picking a different one from the list replaces it on that day. Move up, Move down and Delete are at the bottom, and every change can be undone from the message that follows.
+
 ## Exercise swaps
 
 If a machine is taken, tap the swap icon on an exercise and pick an alternative that trains the same muscles. The swap is for today only and logs under its own name, with its own weights and history. To keep the new exercise, open the swap again and tap Keep it in the program.

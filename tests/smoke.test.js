@@ -383,3 +383,69 @@ test('a saved Life Time program gets the plank on both upper days, once', async 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('adds, customizes, replaces and deletes exercises', async () => {
+  const { context, page, errors } = await open();
+  const prog = () => page.locator('section.ex').evaluateAll((els) => els.map((e) => e.id));
+  const before = await prog();
+
+  // Cancelling an add leaves the day as it was.
+  await page.locator('[data-act="ex-add"]').click();
+  await sheetButton(page, 'Cancel');
+  assert.deepEqual(await prog(), before);
+
+  // A name is required for your own exercise.
+  await page.locator('[data-act="ex-add"]').click();
+  await sheetButton(page, 'Add to Day A');
+  assert.ok(await page.locator('#sheet').isVisible());
+  assert.match(await page.locator('#edPickHelp').textContent(), /name/);
+
+  // Your own timed exercise: seconds instead of reps, no weight.
+  await page.fill('#edName', 'Side plank');
+  await page.selectOption('#edKind', 'time');
+  assert.equal(await page.locator('#edMinLab').textContent(), 'Seconds, low');
+  assert.ok(await page.locator('#edWtWrap').isHidden());
+  await page.fill('#edSets', '2');
+  await page.fill('#edMin', '20');
+  await page.fill('#edMax', '40');
+  await sheetButton(page, 'Add to Day A');
+  const card = page.locator('section.ex', { hasText: 'Side plank' });
+  await card.waitFor();
+  assert.match(await card.locator('.ex-spec').textContent(), /2 × 20–40 sec/);
+
+  // Pick one from the list, with a starting weight.
+  await page.locator('[data-act="ex-add"]').click();
+  await page.selectOption('#edPick', 'alt_cablelat');
+  assert.equal(await page.inputValue('#edName'), 'Cable lateral raise');
+  await page.fill('#edWt', '15');
+  await sheetButton(page, 'Add to Day A');
+  await page.locator('#ex-alt_cablelat').waitFor();
+  assert.equal(await page.inputValue('#wt-alt_cablelat'), '15');
+
+  // Replace the squat with the hack squat, then undo.
+  await page.locator('[data-act="ex-edit"][data-ex="a1"]').click();
+  await page.selectOption('#edPick', 'alt_hack');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-alt_hack').waitFor();
+  assert.equal(await page.locator('#ex-a1').count(), 0);
+  await page.locator('#toastUndo').click();
+  await page.locator('#ex-a1').waitFor();
+
+  // Renaming keeps the same lift.
+  await page.locator('[data-act="ex-edit"][data-ex="a2"]').click();
+  await page.fill('#edName', 'DB bench');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-a2 h3', { hasText: 'DB bench' }).waitFor();
+
+  // Delete, and it stays deleted after a reload.
+  await card.locator('[data-act="ex-edit"]').click();
+  await page.locator('[data-sheet="remove"]').click();
+  await page.locator('[data-sheet="remove"]', { hasText: 'Tap again' }).click();
+  await card.waitFor({ state: 'detached' });
+  await page.reload();
+  await page.locator('.wordmark').waitFor();
+  assert.equal(await page.locator('section.ex', { hasText: 'Side plank' }).count(), 0);
+  assert.equal(await page.locator('#ex-alt_cablelat').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
