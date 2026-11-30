@@ -271,6 +271,11 @@ svg { display: block; }
 .reps-v small { margin-top: 2px; font-size: 9.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
 .is-done .reps-v output { color: var(--done); }
 
+.sub-head { margin: 22px 2px 0; font-family: var(--f-display); font-weight: 800; font-size: 19px; text-transform: uppercase; letter-spacing: .02em; }
+.extras { margin-top: 16px; }
+.ex.ss-top { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-style: dashed; }
+.ex.ss-bot { margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.ss-tag { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .add-ex { width: 100%; height: 50px; margin-top: 12px; border-radius: var(--r); border: 1.5px dashed var(--rule-strong); color: var(--muted); font-weight: 600; font-size: 15px; }
 .foot { margin: 16px 4px 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
@@ -335,6 +340,8 @@ svg { display: block; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .check-field { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
 .check-field input { width: 22px; height: 22px; accent-color: var(--accent); }
+.copy-days { display: grid; gap: 0; margin: 0; padding: 8px 12px 4px; border: 1px solid var(--rule); border-radius: 10px; }
+.copy-days legend { padding: 0 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .edit-move { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .copy-area { width: 100%; min-height: 160px; padding: 10px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface-2); color: var(--ink); font-family: var(--f-mono); font-size: 12px; }
 
@@ -563,7 +570,10 @@ PROGRAM_IDS.forEach(function (pid) { PROGRAMS[pid].days.forEach(function (d) { d
 function activeProgram() { return PROGRAMS[S.active] || PROGRAMS.recomp; }
 function activeDays() { return activeProgram().days.map(function (d) { return d.k; }); }
 function tabs() { return activeDays().concat(['cardio']); }
-function dayLabel(k) { return DAY_META[k] ? DAY_META[k].label : 'Day ' + k; }
+function dayLabel(k) { if (k === 'cardio') return activeProgram().easy ? 'Easy day' : 'Cardio day'; return DAY_META[k] ? DAY_META[k].label : 'Day ' + k; }
+/* Days that hold an exercise list: every lift day of both programs, plus the
+   cardio or easy-day tab, which can take extra exercises too. */
+function progDays() { return DAYS.concat(['cardio']); }
 var DEFAULT_PROGRAM = {
   A: [
     { id: 'a1', name: 'Back squat', kind: 'barbell', sets: 3, min: 5, max: 8, rest: 180, inc: 10, w0: 205 },
@@ -726,6 +736,28 @@ var WARMUP = [
   { k: 'w2', t: 'Leg swings, 10 each direction' },
   { k: 'w3', t: 'Arm circles, 10 each way' }
 ];
+/* Cardio and suggestions shown at the end of each day. They are optional and
+   don't count toward the set total, but they are logged with the workout. */
+var DAY_CARDIO = {
+  A: 'Cardio: 10 min easy bike or incline walk to cool down',
+  B: 'Cardio: 10 min easy bike or incline walk to cool down',
+  C: 'Cardio: 10 min easy bike or incline walk to cool down',
+  U1: 'Cardio: 10–15 min incline walk after lifting',
+  U2: 'Cardio: 10–15 min incline walk after lifting',
+  L1: 'Cardio: 10 min easy bike to loosen up the legs',
+  L2: 'Cardio: 10 min easy bike to loosen up the legs'
+};
+var SUGGESTIONS = [
+  { k: 'steps', t: '8–10k steps today' },
+  { k: 'protein', t: 'Protein at every meal, about 1 g per lb of goal weight a day' },
+  { k: 'water', t: 'Water through the day, a bottle during the workout' },
+  { k: 'sleep', t: '7–9 hours of sleep tonight' }
+];
+function dayExtras(day) {
+  var out = [];
+  if (DAY_CARDIO[day]) out.push({ k: 'cardio', t: DAY_CARDIO[day] });
+  return out.concat(SUGGESTIONS);
+}
 var KINDS = { barbell: 'Barbell', dumbbell: 'Dumbbells', machine: 'Machine or cable', bodyweight: 'Bodyweight', time: 'Timed hold' };
 var REST_OPTS = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 var INC_OPTS = [2.5, 5, 10];
@@ -773,21 +805,22 @@ function isPhone() { var ua = navigator.userAgent || ''; return /iPhone|iPad|iPo
 
 /* ---------- State ---------- */
 function defaultSettings() { return { autoRest: true, sound: true, vibrate: true, wake: false, deload: false, startDate: '', bar: 45, introSeen: false, lastBackup: 0, ramp: null, rampOffered: false, backupPhotos: true }; }
-function emptyLift() { return { startedAt: null, lastAt: null, sets: {}, warm: {}, swap: {} }; }
-function emptyCardio(act) { return { startedAt: null, lastAt: null, blocks: [false, false, false], act: ACTIVITIES[act] ? act : 'walk', mob: {} }; }
+function emptyLift() { return { startedAt: null, lastAt: null, sets: {}, warm: {}, swap: {}, extra: {} }; }
+function emptyCardio(act) { return { startedAt: null, lastAt: null, blocks: [false, false, false], act: ACTIVITIES[act] ? act : 'walk', mob: {}, sets: {}, swap: {}, extra: {} }; }
 function emptyDays() { var o = { cardio: emptyCardio() }; DAYS.forEach(function (d) { o[d] = emptyLift(); }); return o; }
 function normEx(e) {
   var kind = KINDS[e.kind] ? e.kind : 'machine';
   var min = clampInt(e.min, 1, 600, 8);
   var max = clampInt(e.max, min, 600, Math.max(min, 12));
   var inc = INC_OPTS.indexOf(Number(e.inc)) >= 0 ? Number(e.inc) : 5;
-  return { id: String(e.id), name: String(e.name || 'Exercise').slice(0, 80), kind: kind, sets: clampInt(e.sets, 1, 10, 3), min: min, max: max, rest: clampInt(e.rest, 0, 900, 90), inc: inc, perSide: !!e.perSide, note: e.note ? String(e.note).slice(0, 120) : '' };
+  return { id: String(e.id), name: String(e.name || 'Exercise').slice(0, 80), kind: kind, sets: clampInt(e.sets, 1, 10, 3), min: min, max: max, rest: clampInt(e.rest, 0, 900, 90), inc: inc, perSide: !!e.perSide, note: e.note ? String(e.note).slice(0, 120) : '', ss: !!e.ss };
 }
 function defaultState() {
   var program = {}, weights = {};
   DAYS.forEach(function (d) {
     program[d] = DEFAULT_PROGRAM[d].map(function (e) { weights[e.id] = e.w0 == null ? null : e.w0; return normEx(e); });
   });
+  program.cardio = [];
   var settings = defaultSettings();
   settings.added = PROGRAM_ADDS.map(function (a) { return a.key; });
   return { v: 1, updatedAt: 0, active: 'recomp', program: program, weights: weights, days: emptyDays(), settings: settings };
@@ -804,7 +837,7 @@ function normalizeState(s) {
     active: PROGRAMS[s.active] ? s.active : 'recomp',
     settings: Object.assign(defaultSettings(), isObj(s.settings) ? s.settings : {})
   };
-  DAYS.forEach(function (day) {
+  progDays().forEach(function (day) {
     var list = isObj(s.program) && Array.isArray(s.program[day]) ? s.program[day] : d.program[day];
     var seen = {};
     out.program[day] = list.filter(function (e) {
@@ -824,7 +857,7 @@ function normalizeState(s) {
   out.settings.added = added;
   var sw = isObj(s.weights) ? s.weights : {};
   Object.keys(sw).forEach(function (k) { out.weights[k] = numOrNull(sw[k]); });
-  DAYS.forEach(function (day) {
+  progDays().forEach(function (day) {
     out.program[day].forEach(function (e) {
       if (!(e.id in out.weights)) out.weights[e.id] = e.id in d.weights ? d.weights[e.id] : null;
     });
@@ -832,10 +865,10 @@ function normalizeState(s) {
   if (isObj(s.days)) {
     DAYS.forEach(function (day) {
       var x = s.days[day];
-      if (isObj(x)) out.days[day] = { startedAt: Number(x.startedAt) || null, lastAt: Number(x.lastAt) || null, sets: isObj(x.sets) ? x.sets : {}, warm: isObj(x.warm) ? x.warm : {}, swap: isObj(x.swap) ? x.swap : {} };
+      if (isObj(x)) out.days[day] = { startedAt: Number(x.startedAt) || null, lastAt: Number(x.lastAt) || null, sets: isObj(x.sets) ? x.sets : {}, warm: isObj(x.warm) ? x.warm : {}, swap: isObj(x.swap) ? x.swap : {}, extra: isObj(x.extra) ? x.extra : {} };
     });
     var c = s.days.cardio;
-    if (isObj(c)) out.days.cardio = { startedAt: Number(c.startedAt) || null, lastAt: Number(c.lastAt) || null, blocks: [0, 1, 2].map(function (i) { return !!(Array.isArray(c.blocks) && c.blocks[i]); }), act: ACTIVITIES[c.act] ? c.act : 'walk', mob: isObj(c.mob) ? c.mob : {} };
+    if (isObj(c)) out.days.cardio = { startedAt: Number(c.startedAt) || null, lastAt: Number(c.lastAt) || null, blocks: [0, 1, 2].map(function (i) { return !!(Array.isArray(c.blocks) && c.blocks[i]); }), act: ACTIVITIES[c.act] ? c.act : 'walk', mob: isObj(c.mob) ? c.mob : {}, sets: isObj(c.sets) ? c.sets : {}, swap: isObj(c.swap) ? c.swap : {}, extra: isObj(c.extra) ? c.extra : {} };
   }
   var st = out.settings;
   st.bar = Number(st.bar) > 0 && Number(st.bar) <= 100 ? Number(st.bar) : 45;
@@ -910,7 +943,7 @@ function exDef(id) {
 }
 function makeAlt(ex, altId) {
   var c = exDef(altId) || { name: altId, kind: 'machine', inc: 5 };
-  return { id: altId, name: c.name, kind: KINDS[c.kind] ? c.kind : 'machine', sets: ex.sets, min: ex.min, max: ex.max, rest: ex.rest, inc: INC_OPTS.indexOf(Number(c.inc)) >= 0 ? Number(c.inc) : 5, perSide: !!c.perSide, note: '', swapOf: ex.id };
+  return { id: altId, name: c.name, kind: KINDS[c.kind] ? c.kind : 'machine', sets: ex.sets, min: ex.min, max: ex.max, rest: ex.rest, inc: INC_OPTS.indexOf(Number(c.inc)) >= 0 ? Number(c.inc) : 5, perSide: !!c.perSide, note: '', ss: !!ex.ss, swapOf: ex.id };
 }
 function dayList(day) {
   var sw = (S.days[day] && S.days[day].swap) || {};
@@ -925,7 +958,7 @@ function swapChoices(day, ex) {
   });
   return out;
 }
-function findExAny(id) { for (var i = 0; i < DAYS.length; i++) { var e = findEx(DAYS[i], id); if (e) return e; } return null; }
+function findExAny(id) { var ds = progDays(); for (var i = 0; i < ds.length; i++) { var e = findEx(ds[i], id); if (e) return e; } return null; }
 function hasLoad(ex) { return ex.kind !== 'bodyweight' && ex.kind !== 'time'; }
 function effSets(ex) { return S.settings.deload ? Math.max(1, Math.ceil(ex.sets / 2)) : ex.sets; }
 function entry(day, ex, i) { var a = S.days[day].sets[ex.id]; var e = Array.isArray(a) ? a[i] : null; return isObj(e) ? e : null; }
@@ -944,7 +977,7 @@ function repsAt(day, ex, i) { var e = entry(day, ex, i); return e && typeof e.r 
 function lastPerf(id) {
   var best = null, be = null;
   sessions.forEach(function (s) {
-    if (s.type !== 'lift' || !Array.isArray(s.ex)) return;
+    if (!Array.isArray(s.ex)) return;
     var e = null;
     for (var i = 0; i < s.ex.length; i++) if (s.ex[i] && s.ex[i].id === id) { e = s.ex[i]; break; }
     if (!e || !Array.isArray(e.sets) || !e.sets.some(function (x) { return x && x.d; })) return;
@@ -1048,19 +1081,19 @@ function initialTab() {
   return best || nextUp();
 }
 function progress(day) {
-  if (day === 'cardio') {
-    var c = S.days.cardio, b = c.blocks.filter(Boolean).length;
-    if (!activeProgram().easy) return { done: b, total: 3 };
-    return { done: b + MOBILITY.filter(function (m) { return c.mob[m.k]; }).length, total: 3 + MOBILITY.length };
-  }
   var done = 0, total = 0;
+  if (day === 'cardio') {
+    var c = S.days.cardio;
+    done = c.blocks.filter(Boolean).length; total = 3;
+    if (activeProgram().easy) { done += MOBILITY.filter(function (m) { return c.mob[m.k]; }).length; total += MOBILITY.length; }
+  }
   dayList(day).forEach(function (ex) { var n = effSets(ex); total += n; for (var i = 0; i < n; i++) if (isDone(day, ex, i)) done++; });
   return { done: done, total: total };
 }
 function hasActivity(day) {
-  if (day === 'cardio') { var c = S.days.cardio; return c.blocks.some(Boolean) || U.cardioT.running || U.cardioT.accMs > 0 || Object.keys(c.mob || {}).some(function (k) { return c.mob[k]; }); }
-  var ds = S.days[day], w = ds.warm || {};
-  if (Object.keys(w).some(function (k) { return w[k]; })) return true;
+  if (day === 'cardio') { var c = S.days.cardio; if (c.blocks.some(Boolean) || U.cardioT.running || U.cardioT.accMs > 0 || Object.keys(c.mob || {}).some(function (k) { return c.mob[k]; })) return true; }
+  var ds = S.days[day], w = ds.warm || {}, x = ds.extra || {};
+  if (Object.keys(w).some(function (k) { return w[k]; }) || Object.keys(x).some(function (k) { return x[k]; })) return true;
   return dayList(day).some(function (ex) { var n = effSets(ex); for (var i = 0; i < n; i++) if (isDone(day, ex, i)) return true; return false; });
 }
 function inProgress() { return tabs().some(function (t) { return !!S.days[t].startedAt; }); }
@@ -1140,7 +1173,7 @@ function renderDock() {
   if (!dock.hidden) {
     var p = progress(U.tab);
     $('#progN').textContent = p.done + '/' + p.total;
-    $('#progK').textContent = U.tab === 'cardio' ? (activeProgram().easy ? 'blocks + stretches' : '10-min blocks') : 'working sets';
+    $('#progK').textContent = U.tab === 'cardio' ? (S.program.cardio.length ? (activeProgram().easy ? 'blocks, stretches, sets' : 'blocks + sets') : (activeProgram().easy ? 'blocks + stretches' : '10-min blocks')) : 'working sets';
     $('#progBar').style.width = (p.total ? p.done / p.total * 100 : 0).toFixed(1) + '%';
     $('#btnFinish').classList.toggle('is-ready', p.total > 0 && p.done === p.total);
   }
@@ -1219,6 +1252,7 @@ function dayView(day) {
     warmup(day) +
     list.map(function (ex, i) { return exCard(day, ex, i); }).join('') +
     '<button type="button" class="add-ex" data-act="ex-add" data-day="' + day + '">+ Add an exercise to ' + esc(dayLabel(day)) + '</button>' +
+    extrasHtml(day) +
     '<p class="foot">' + esc(activeProgram().foot) + '</p>';
 }
 function warmup(day) {
@@ -1257,6 +1291,19 @@ function cueHtml(day, ex) {
   if (c.kind === 'harder') return '<div class="cue"><span>Top of the range on every set last time. Make it a little harder today.</span></div>';
   return '<div class="cue"><span>Top of the range on every set last time.</span><button type="button" class="cue-btn" data-act="apply-bump" data-day="' + day + '" data-ex="' + esc(ex.id) + '">Go to ' + fmtW(c.to) + ' lb</button></div>';
 }
+/* A superset pairs an exercise with the one after it: no rest between them,
+   then the second one's rest. */
+function ssNext(day, ex) {
+  if (!ex.ss) return null;
+  var l = dayList(day);
+  for (var i = 0; i < l.length - 1; i++) if (l[i].id === ex.id) return l[i + 1];
+  return null;
+}
+function ssPrev(day, ex) {
+  var l = dayList(day);
+  for (var i = 1; i < l.length; i++) if (l[i].id === ex.id) return l[i - 1].ss ? l[i - 1] : null;
+  return null;
+}
 function exCard(day, ex, idx) {
   var n = effSets(ex), done = 0;
   for (var i = 0; i < n; i++) if (isDone(day, ex, i)) done++;
@@ -1285,13 +1332,27 @@ function exCard(day, ex, idx) {
       '<span class="reps-v"><output id="rp-' + id + '-' + j + '">' + repsAt(day, ex, j) + '</output><small>' + unit + '</small></span>' +
       '<button type="button" class="step sm" data-act="reps-inc" data-day="' + day + '" data-ex="' + id + '" data-i="' + j + '" aria-label="Set ' + (j + 1) + ', one ' + (timed ? 'step' : 'rep') + ' more">+</button></div></li>';
   }
-  return '<section class="ex' + (full ? ' is-full' : '') + '" id="ex-' + id + '">' +
-    '<header class="ex-head"><span class="ex-num">' + (idx + 1) + '</span><div class="ex-title"><h3>' + esc(ex.name) + '</h3><p class="ex-spec">' + esc(spec) + '</p>' + (ex.swapOf ? '<p class="ex-note ex-swapped">Swapped in for today, instead of ' + esc((findEx(day, ex.swapOf) || {}).name || '') + '</p>' : (ex.note ? '<p class="ex-note">' + esc(ex.note) + '</p>' : '')) + '</div>' +
+  var ssN = ssNext(day, ex), ssP = ssPrev(day, ex);
+  var ssTag = ssN ? '<span class="ss-tag">Superset · no rest, then ' + esc(ssN.name) + '</span>' : (ssP ? '<span class="ss-tag">Superset with ' + esc(ssP.name) + '</span>' : '');
+  return '<section class="ex' + (full ? ' is-full' : '') + (ssN ? ' ss-top' : '') + (ssP ? ' ss-bot' : '') + '" id="ex-' + id + '">' +
+    '<header class="ex-head"><span class="ex-num">' + (idx + 1) + '</span><div class="ex-title"><h3>' + esc(ex.name) + '</h3><p class="ex-spec">' + esc(spec) + '</p>' + (ex.swapOf ? '<p class="ex-note ex-swapped">Swapped in for today, instead of ' + esc((findEx(day, ex.swapOf) || {}).name || '') + '</p>' : (ex.note ? '<p class="ex-note">' + esc(ex.note) + '</p>' : '')) + ssTag + '</div>' +
     '<span class="ex-count">' + done + '/' + n + '</span>' +
     '<button type="button" class="icon-btn swap-btn" data-act="swap-open" data-day="' + day + '" data-ex="' + id + '" aria-label="Swap ' + esc(ex.name) + ' for another exercise">' + I.swap + '</button>' +
     (ex.swapOf ? '' : '<button type="button" class="icon-btn" data-act="ex-edit" data-day="' + day + '" data-ex="' + id + '" aria-label="Edit ' + esc(ex.name) + '">' + I.dots + '</button>') + '</header>' +
     load + last + '<div class="cue-slot" id="cue-' + id + '">' + cueHtml(day, ex) + '</div>' +
     '<ol class="sets">' + rows + '</ol></section>';
+}
+function extrasHtml(day) {
+  var x = S.days[day].extra || {}, items = dayExtras(day), done = items.filter(function (it) { return x[it.k]; }).length;
+  return '<section class="warm extras' + (done === items.length ? ' is-done' : '') + '"><div class="warm-head"><span class="warm-title">' + (DAY_CARDIO[day] ? 'Cardio and suggestions' : 'Today’s suggestions') + '</span><span class="warm-count">' + done + '/' + items.length + '</span></div><ul class="warm-list">' +
+    items.map(function (it) {
+      return '<li><button type="button" class="warm-item' + (x[it.k] ? ' is-done' : '') + '" data-act="extra-toggle" data-day="' + day + '" data-k="' + it.k + '" aria-pressed="' + !!x[it.k] + '"><span class="box">' + I.check + '</span><span class="warm-t">' + esc(it.t) + '</span></button></li>';
+    }).join('') + '</ul></section>';
+}
+function exListHtml(day) {
+  var list = dayList(day);
+  return (list.length ? '<h3 class="sub-head">Exercises</h3>' : '') + list.map(function (ex, i) { return exCard(day, ex, i); }).join('') +
+    '<button type="button" class="add-ex" data-act="ex-add" data-day="' + day + '">+ Add an exercise to ' + esc(dayLabel(day)) + '</button>';
 }
 function cardioView() {
   if (activeProgram().easy) return easyView();
@@ -1309,7 +1370,7 @@ function cardioView() {
       (el > 0 && !run ? '<button type="button" class="btn ghost" data-act="cardio-timer-reset">Reset timer</button>' : '') + '</div>' +
       '<ol class="sets">' + blocks + '</ol>' +
       '<p class="cardio-cue">Blocks check themselves off as the timer runs. Hands off the rails, and you should be able to talk in full sentences the whole way.</p>' +
-    '</section>';
+    '</section>' + exListHtml('cardio') + extrasHtml('cardio');
 }
 function easyView() {
   var ds = S.days.cardio, max = cardioMax(), el = Math.min(cardioElapsed(), max * 60000), run = U.cardioT.running, a = ACTIVITIES[ds.act] || ACTIVITIES.walk;
@@ -1336,6 +1397,7 @@ function easyView() {
       '<p class="cardio-cue">The first 30 minutes check themselves off. Keep going to 45 if you feel good. Easy means you could hold a conversation the whole time.</p>' +
     '</section>' +
     '<section class="warm' + (mobDone === MOBILITY.length ? ' is-done' : '') + '"><div class="warm-head"><span class="warm-title">Mobility, about 10 min</span><span class="warm-count">' + mobDone + '/' + MOBILITY.length + '</span></div><ul class="warm-list">' + mob + '</ul></section>' +
+    exListHtml('cardio') + extrasHtml('cardio') +
     '<p class="foot">' + esc(activeProgram().foot) + '</p>';
 }
 function spark(pts) {
@@ -1354,7 +1416,7 @@ function trendsView() {
     if (!findExAny(id)) return '';
     var pts = [];
     sessions.forEach(function (s) {
-      if (s.type !== 'lift' || s.deload || !Array.isArray(s.ex)) return;
+      if (s.deload || !Array.isArray(s.ex)) return;
       var e = null; for (var i = 0; i < s.ex.length; i++) if (s.ex[i] && s.ex[i].id === id) e = s.ex[i];
       if (e && numOrNull(e.w) != null && Array.isArray(e.sets) && e.sets.some(function (x) { return x && x.d; })) pts.push({ t: s.endedAt || 0, w: Number(e.w), date: s.date });
     });
@@ -1377,9 +1439,21 @@ function cardioTitle(s) {
   if (s.act === 'walk') return 'Easy day · incline walk';
   return 'Easy day · ' + ((ACTIVITIES[s.act] || {}).name || 'cardio').toLowerCase();
 }
+function sessExLines(s) {
+  var out = (Array.isArray(s.ex) ? s.ex : []).map(function (e) {
+    var done = (Array.isArray(e.sets) ? e.sets : []).filter(function (x) { return x && x.d; });
+    var load = numOrNull(e.w) != null && e.kind !== 'bodyweight' && e.kind !== 'time' ? fmtW(e.w) + ' × ' : '';
+    return '<div class="sess-line"><span>' + esc(e.name) + '</span><span>' + load + esc(done.map(function (x) { return x.r; }).join(', ')) + (e.kind === 'time' ? ' sec' : '') + '</span></div>';
+  }).join('');
+  if (Array.isArray(s.extra) && s.extra.length) {
+    var names = { cardio: 'Cardio' }; SUGGESTIONS.forEach(function (x) { names[x.k] = x.k === 'steps' ? 'Steps' : x.k.charAt(0).toUpperCase() + x.k.slice(1); });
+    out += '<div class="sess-line"><span>Also done</span><span>' + esc(s.extra.map(function (k) { return names[k] || k; }).join(', ')) + '</span></div>';
+  }
+  return out;
+}
 function sessItem(s) {
   var open = U.openSess === s.id, lift = s.type === 'lift';
-  var mins = lift ? (s.endedAt && s.startedAt ? Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000)) : null) : numOrNull(s.minutes);
+  var mins = lift ? (s.endedAt && s.startedAt ? Math.max(1, Math.round((s.endedAt - s.startedAt) / 60000)) : null) : (numOrNull(s.minutes) || null);
   var dm = DAY_META[s.day];
   var title = lift ? esc(dm ? dm.label : 'Day ' + s.day) + ' · ' + esc(dm ? dm.title : '') : esc(cardioTitle(s));
   var meta = [fmtDay(s.date, true),
@@ -1388,16 +1462,13 @@ function sessItem(s) {
   var body = '';
   if (open) {
     if (lift) {
-      body += (Array.isArray(s.ex) ? s.ex : []).map(function (e) {
-        var done = (Array.isArray(e.sets) ? e.sets : []).filter(function (x) { return x && x.d; });
-        var load = numOrNull(e.w) != null && e.kind !== 'bodyweight' && e.kind !== 'time' ? fmtW(e.w) + ' × ' : '';
-        return '<div class="sess-line"><span>' + esc(e.name) + '</span><span>' + load + esc(done.map(function (x) { return x.r; }).join(', ')) + (e.kind === 'time' ? ' sec' : '') + '</span></div>';
-      }).join('');
+      body += sessExLines(s);
     } else {
       body += !s.act || s.act === 'walk'
         ? '<div class="sess-line"><span>Incline ' + esc(s.incline || 12) + '% at ' + esc(s.speed || '3.0') + ' mph</span><span>' + esc(s.minutes || 0) + ' min</span></div>'
         : '<div class="sess-line"><span>' + esc((ACTIVITIES[s.act] || {}).name || 'Cardio') + '</span><span>' + esc(s.minutes || 0) + ' min</span></div>';
       if (s.mob) body += '<div class="sess-line"><span>Mobility</span><span>' + esc(s.mob) + '/' + MOBILITY.length + '</span></div>';
+      body += sessExLines(s);
     }
     if (s.note) body += '<p class="sess-note">' + esc(s.note) + '</p>';
     body += '<button type="button" class="sess-del" data-act="sess-del" data-id="' + esc(s.id) + '">' + (U.confirmDel === s.id ? 'Tap again to delete' : 'Delete this workout') + '</button>';
@@ -1458,7 +1529,7 @@ var CHART_METRICS = { w: 'Weight', e1rm: 'Est. 1-rep max', vol: 'Volume' };
 function liftSeries(id) {
   var pts = [];
   sessions.forEach(function (s) {
-    if (s.type !== 'lift' || s.deload || !Array.isArray(s.ex)) return;
+    if (s.deload || !Array.isArray(s.ex)) return;
     var e = null; for (var i = 0; i < s.ex.length; i++) if (s.ex[i] && s.ex[i].id === id) e = s.ex[i];
     if (!e || !Array.isArray(e.sets)) return;
     var done = e.sets.filter(function (x) { return x && x.d && Number(x.r) > 0; });
@@ -1625,6 +1696,7 @@ function toggleSet(day, id, i) {
     buzz(12);
     var p = progress(day);
     if (p.done === p.total) { stopRest(); toast('Every set is checked. Tap Finish to save it to your log.'); }
+    else if (ssNext(day, ex)) { stopRest(); toast('Superset: straight on to ' + ssNext(day, ex).name + '.'); }
     else if (S.settings.autoRest && ex.rest > 0) startRest(ex.rest, ex.name);
   }
   commit();
@@ -2005,6 +2077,14 @@ function cardioTimerReset() {
   if (!hasActivity('cardio')) S.days.cardio.startedAt = null;
   commit();
 }
+function toggleExtra(day, k) {
+  var ds = S.days[day]; if (!ds) return;
+  if (!isObj(ds.extra)) ds.extra = {};
+  ds.extra[k] = !ds.extra[k];
+  if (ds.extra[k]) { if (!ds.startedAt) ds.startedAt = Date.now(); ds.lastAt = Date.now(); buzz(12); }
+  if (!hasActivity(day)) ds.startedAt = null;
+  commit();
+}
 function toggleMob(k) {
   var c = S.days.cardio;
   if (!isObj(c.mob)) c.mob = {};
@@ -2035,7 +2115,7 @@ function openFinish(day) {
   if (!p.done) { toast(day === 'cardio' ? 'Run the timer or check off a block first.' : 'Check off at least one set first.'); return; }
   var st = S.days[day].startedAt, stale = st && ymd(st) !== ymd(Date.now());
   var mins = st && !stale ? Math.max(1, Math.round((Date.now() - st) / 60000)) : null;
-  var what = day === 'cardio' ? 'blocks' : 'sets';
+  var what = day === 'cardio' ? (S.program.cardio.length || activeProgram().easy ? 'items' : 'blocks') : 'sets';
   openSheet({
     title: day === 'cardio' ? (activeProgram().easy ? 'Finish easy day' : 'Finish cardio') : 'Finish ' + dayLabel(day),
     body: '<p class="sheet-sum"><b>' + p.done + ' of ' + p.total + '</b> ' + what + (mins ? ' · ' + mins + ' min' : '') + '</p>' +
@@ -2052,25 +2132,28 @@ function finishDay(day, note) {
   var started = ds.startedAt || now, stale = ymd(started) !== ymd(now);
   var ended = stale ? Math.max(started, ds.lastAt || started) : now;
   note = String(note || '').trim().slice(0, 300);
-  var s;
+  var s, ex = [], doneSets = 0, totalSets = 0;
+  dayList(day).forEach(function (e) {
+    var n = effSets(e), sets = [];
+    totalSets += n;
+    for (var i = 0; i < n; i++) { var d = isDone(day, e, i); if (d) doneSets++; sets.push({ r: repsAt(day, e, i), d: d }); }
+    if (sets.some(function (x) { return x.d; })) ex.push({ id: e.id, name: e.name, kind: e.kind, w: hasLoad(e) ? numOrNull(S.weights[e.id]) : null, min: e.min, max: e.max, perSide: e.perSide, sets: sets, swapOf: e.swapOf || undefined });
+  });
+  var extra = dayExtras(day).filter(function (it) { return ds.extra && ds.extra[it.k]; }).map(function (it) { return it.k; });
   if (day === 'cardio') {
     var el = Math.min(cardioElapsed(), cardioMax() * 60000), easy = activeProgram().easy;
     s = { id: newId(), type: 'cardio', day: 'cardio', date: ymd(started), startedAt: started, endedAt: ended,
       minutes: el > 0 ? Math.max(1, Math.round(el / 60000)) : ds.blocks.filter(Boolean).length * 10,
       blocks: ds.blocks.slice(), incline: 12, speed: '3.0', note: note, updatedAt: now };
     if (easy) { s.act = ds.act; s.mob = MOBILITY.filter(function (m) { return ds.mob[m.k]; }).length; }
+    if (ex.length) { s.ex = ex; s.doneSets = doneSets; s.totalSets = totalSets; }
+    if (extra.length) s.extra = extra;
     S.days.cardio = emptyCardio(ds.act);
     U.cardioT = { running: false, startMs: 0, accMs: 0 };
   } else {
-    var ex = [], doneSets = 0, totalSets = 0;
-    dayList(day).forEach(function (e) {
-      var n = effSets(e), sets = [];
-      totalSets += n;
-      for (var i = 0; i < n; i++) { var d = isDone(day, e, i); if (d) doneSets++; sets.push({ r: repsAt(day, e, i), d: d }); }
-      if (sets.some(function (x) { return x.d; })) ex.push({ id: e.id, name: e.name, kind: e.kind, w: hasLoad(e) ? numOrNull(S.weights[e.id]) : null, min: e.min, max: e.max, perSide: e.perSide, sets: sets, swapOf: e.swapOf || undefined });
-    });
     s = { id: newId(), type: 'lift', day: day, date: ymd(started), startedAt: started, endedAt: ended, deload: !!S.settings.deload,
       doneSets: doneSets, totalSets: totalSets, ex: ex, note: note, updatedAt: now };
+    if (extra.length) s.extra = extra;
     S.days[day] = emptyLift();
   }
   sessions.push(s);
@@ -2154,7 +2237,7 @@ function openReset(day) {
 }
 function resetDay(day) {
   var prev = clone(S.days[day]), prevT = clone(U.cardioT);
-  if (day === 'cardio') { S.days.cardio = emptyCardio(); U.cardioT = { running: false, startMs: 0, accMs: 0 }; }
+  if (day === 'cardio') { S.days.cardio = emptyCardio(S.days.cardio.act); U.cardioT = { running: false, startMs: 0, accMs: 0 }; }
   else S.days[day] = emptyLift();
   delete U.warmOpen[day];
   stopRest();
@@ -2178,7 +2261,7 @@ function deleteSession(id) {
 function exLibrary() {
   var out = {}, order = [];
   function put(id, e) { if (!id || out[id]) return; out[id] = { id: id, name: e.name, kind: KINDS[e.kind] ? e.kind : 'machine', inc: e.inc, perSide: !!e.perSide, w0: e.w0, sets: e.sets, min: e.min, max: e.max, rest: e.rest }; order.push(id); }
-  DAYS.forEach(function (d) { (S.program[d] || []).forEach(function (e) { put(e.id, e); }); });
+  progDays().forEach(function (d) { (S.program[d] || []).forEach(function (e) { put(e.id, e); }); });
   Object.keys(DEFAULT_PROGRAM).forEach(function (d) { DEFAULT_PROGRAM[d].forEach(function (e) { put(e.id, e); }); });
   Object.keys(ALT_EX).forEach(function (id) { put(id, ALT_EX[id]); });
   return order.map(function (id) { return out[id]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -2211,7 +2294,9 @@ function openEdit(day, id) {
       '<label class="field" id="edWtWrap"><span>Weight (lb)</span><input id="edWt" type="text" inputmode="decimal" autocomplete="off" value="' + (w == null ? '' : fmtW(w)) + '" placeholder="–"></label></div>' +
       '<div class="field-row" id="edIncWrap"><label class="field"><span>Weight jump</span><select id="edInc">' + INC_OPTS.map(function (v) { return opt(v, draft.inc, v + ' lb'); }).join('') + '</select></label><span></span></div>' +
       '<label class="check-field"><input id="edSide" type="checkbox"' + (draft.perSide ? ' checked' : '') + '><span>Count each arm, leg or side separately</span></label>' +
+      '<label class="check-field"><input id="edSs" type="checkbox"' + (draft.ss ? ' checked' : '') + '><span>Superset with the next exercise (no rest between them)</span></label>' +
       '<label class="field"><span>Cue (optional)</span><input id="edNote" type="text" maxlength="120" autocomplete="off" value="' + esc(draft.note) + '" placeholder="Pause at the bottom"></label>' +
+      copyDaysHtml(day) +
       (isNew ? '' : '<div class="edit-move"><button type="button" class="btn ghost sm" data-sheet="up"' + (idx === 0 ? ' disabled' : '') + '>Move up</button><button type="button" class="btn ghost sm" data-sheet="down"' + (idx === list.length - 1 ? ' disabled' : '') + '>Move down</button><button type="button" class="btn danger-ghost sm" data-sheet="remove">Delete from ' + esc(dayLabel(day)) + '</button></div>'),
     actions: [
       { label: isNew ? 'Add to ' + dayLabel(day) : 'Save changes', kind: 'primary', fn: function () { return saveEdit(day, ex ? ex.id : null); } },
@@ -2235,6 +2320,12 @@ function openEdit(day, id) {
   });
   sheetCtx.edit = { day: day, origId: ex ? ex.id : null, origName: ex ? ex.name : '', lib: lib };
   syncEditForm();
+}
+function copyDaysHtml(day) {
+  var others = activeDays().concat(['cardio']).filter(function (d) { return d !== day; });
+  return '<fieldset class="copy-days"><legend>Also add it to</legend>' + others.map(function (d) {
+    return '<label class="check-field"><input type="checkbox" data-copy="' + d + '"><span>' + esc(dayLabel(d)) + (DAY_META[d] ? ' · ' + esc(DAY_META[d].title) : '') + '</span></label>';
+  }).join('') + '</fieldset>';
 }
 function restOpts(cur) { return REST_OPTS.indexOf(cur) >= 0 ? REST_OPTS : REST_OPTS.concat([cur]).sort(function (a, b) { return a - b; }); }
 /* Shows only the fields that apply: seconds for a timed hold, weight for
@@ -2287,10 +2378,11 @@ function saveEdit(day, origId, quiet) {
   var min = clampInt($('#edMin').value, 1, 600, 8), max = clampInt($('#edMax').value, 1, 600, 12);
   if (max < min) { var t = min; min = max; max = t; }
   var cur = origId ? findEx(day, origId) : null;
-  var next = normEx({ id: id, name: name, kind: $('#edKind').value, sets: $('#edSets').value, min: min, max: max, rest: Number($('#edRest').value), inc: Number($('#edInc').value), perSide: $('#edSide').checked, note: ($('#edNote').value || '').trim() });
+  var next = normEx({ id: id, name: name, kind: $('#edKind').value, sets: $('#edSets').value, min: min, max: max, rest: Number($('#edRest').value), inc: Number($('#edInc').value), perSide: $('#edSide').checked, note: ($('#edNote').value || '').trim(), ss: $('#edSs').checked });
+  var copyTo = Array.prototype.map.call(document.querySelectorAll('#sheetBody [data-copy]:checked'), function (c) { return c.dataset.copy; });
   var loaded = next.kind !== 'bodyweight' && next.kind !== 'time';
   var wt = parseWeight($('#edWt').value);
-  var prev = { program: clone(l), days: clone(S.days[day]), weights: clone(S.weights) };
+  var prev = { program: clone(S.program), days: clone(S.days[day]), weights: clone(S.weights) };
   if (loaded) S.weights[id] = $('#edWt').value.trim() === '' ? (id in S.weights ? S.weights[id] : null) : wt;
   else if (!(id in S.weights)) S.weights[id] = null;
   var ds = S.days[day];
@@ -2306,13 +2398,19 @@ function saveEdit(day, origId, quiet) {
   } else {
     l.push(next);
   }
+  var copied = copyTo.filter(function (d) {
+    var dl = S.program[d];
+    if (!dl || dl.some(function (e) { return e.id === id; })) return false;
+    var c = clone(next); c.ss = false; dl.push(c); return true;
+  });
   if (quiet) return false;
   closeSheet();
   commit();
-  var undo = function () { S.program[day] = prev.program; S.days[day] = prev.days; S.weights = prev.weights; commit(); };
-  if (!cur) { toast('Added ' + next.name + ' to ' + dayLabel(day) + '.', undo); var el = document.getElementById('ex-' + id); if (el) el.scrollIntoView({ block: 'center' }); }
-  else if (id !== origId) toast('Replaced ' + cur.name + ' with ' + next.name + '.', undo);
-  else toast('Saved.');
+  var undo = function () { S.program = prev.program; S.days[day] = prev.days; S.weights = prev.weights; commit(); };
+  var also = copied.length ? ' and ' + copied.length + ' more day' + (copied.length === 1 ? '' : 's') : '';
+  if (!cur) { toast('Added ' + next.name + ' to ' + dayLabel(day) + also + '.', undo); var el = document.getElementById('ex-' + id); if (el) el.scrollIntoView({ block: 'center' }); }
+  else if (id !== origId) toast('Replaced ' + cur.name + ' with ' + next.name + (also ? ', and added it to' + also.slice(4) : '') + '.', undo);
+  else toast(copied.length ? 'Saved, and added to ' + copied.length + ' more day' + (copied.length === 1 ? '' : 's') + '.' : 'Saved.', undo);
   return false;
 }
 function removeExercise(day, id, silent) {
@@ -2426,10 +2524,10 @@ function exportCsv() {
       BODY.forEach(function (f) { if (f.k !== 'bw' && numOrNull(m[f.k]) != null) rows.push([m.date, 'Check-in', f.label, '', f.unit === 'lb' ? m[f.k] : '', f.unit === 'lb' ? '' : m[f.k] + (f.unit === '%' ? '%' : ' ' + f.unit), '', '']); });
       return;
     }
-    if (s.type === 'cardio') { rows.push([s.date, s.act ? 'Easy day' : 'Cardio', s.act ? (ACTIVITIES[s.act] || {}).name || 'Cardio' : '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', s.act ? (s.mob || 0) + '/' + MOBILITY.length + ' stretches' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']); return; }
+    if (s.type === 'cardio') { rows.push([s.date, s.act ? 'Easy day' : 'Cardio', s.act ? (ACTIVITIES[s.act] || {}).name || 'Cardio' : '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', s.act ? (s.mob || 0) + '/' + MOBILITY.length + ' stretches' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']); if (!Array.isArray(s.ex)) return; }
     (Array.isArray(s.ex) ? s.ex : []).forEach(function (e, ei) {
       (Array.isArray(e.sets) ? e.sets : []).forEach(function (x, i) {
-        rows.push([s.date, (DAY_META[s.day] ? DAY_META[s.day].label + ' ' + DAY_META[s.day].title : 'Day ' + s.day) + (s.deload ? ' (deload)' : ''), e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', ei === 0 && i === 0 ? (s.note || '') : '']);
+        rows.push([s.date, (DAY_META[s.day] ? DAY_META[s.day].label + ' ' + DAY_META[s.day].title : (s.type === 'cardio' ? (s.act ? 'Easy day' : 'Cardio') : 'Day ' + s.day)) + (s.deload ? ' (deload)' : ''), e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', ei === 0 && i === 0 ? (s.note || '') : '']);
       });
     });
   });
@@ -2657,6 +2755,7 @@ document.addEventListener('click', function (e) {
     case 'program': switchProgram(el.dataset.id); break;
     case 'easy-act': S.days.cardio.act = ACTIVITIES[el.dataset.k] ? el.dataset.k : 'walk'; commit(); break;
     case 'mob-toggle': toggleMob(el.dataset.k); break;
+    case 'extra-toggle': toggleExtra(day, el.dataset.k); break;
     case 'ramp-open': openRamp(); break;
     case 'ramp-dismiss': S.settings.rampOffered = true; commit(); break;
     case 'body-add': openCheckin(null); break;

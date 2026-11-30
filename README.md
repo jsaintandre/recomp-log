@@ -32,6 +32,17 @@ Tap + Add an exercise at the bottom of a day. Pick one from the list to bring it
 
 Tap the ⋯ on any exercise to change it. Changing the name keeps the same lift and its history. Picking a different one from the list replaces it on that day. Move up, Move down and Delete are at the bottom, and every change can be undone from the message that follows.
 
+The form also has:
+
+- **Also add it to:** tick other days to put the same exercise there too. It's the same lift everywhere, so it shares one weight and history.
+- **Superset with the next exercise:** pairs it with the one below it. Checking a set skips the rest timer so you go straight to the partner, and the partner's rest runs after its set.
+
+The cardio tab (12-3-30 or the easy day) takes exercises too, such as core or mobility work. They're logged with that session.
+
+## Cardio and suggestions
+
+Every day ends with a short checklist. On lift days, it starts with a suggested bit of cardio for that day, followed by daily suggestions: steps, protein, water and sleep. The cardio tab shows the suggestions too. These are optional. They don't count toward the set total, but they're saved with the workout.
+
 ## Exercise swaps
 
 If a machine is taken, tap the swap icon on an exercise and pick an alternative that trains the same muscles. The swap is for today only and logs under its own name, with its own weights and history. To keep the new exercise, open the swap again and tap Keep it in the program.

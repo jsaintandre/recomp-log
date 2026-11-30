@@ -449,3 +449,47 @@ test('adds, customizes, replaces and deletes exercises', async () => {
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('supersets, copying to other days, easy-day exercises and daily suggestions', async () => {
+  const { context, page, errors } = await open();
+
+  // Superset the deadlift with the lateral raise: no rest between them.
+  await page.locator('[data-act="ex-edit"][data-ex="a4"]').click();
+  await page.check('#edSs');
+  await sheetButton(page, 'Save changes');
+  await page.locator('#ex-a4 .ss-tag').waitFor();
+  await page.locator('#ex-a4 .set-check').first().click();
+  assert.ok(await page.locator('#rest').isHidden());
+  await page.locator('#ex-a5 .set-check').first().click();
+  assert.ok(await page.locator('#rest').isVisible());
+
+  // Cardio and suggestions sit at the end of the day and are logged.
+  await page.locator('[data-act="extra-toggle"][data-day="A"][data-k="cardio"]').click();
+  assert.equal(await page.locator('[data-act="extra-toggle"][data-k="cardio"]').getAttribute('aria-pressed'), 'true');
+
+  // Add one exercise to Day A, Day B and the cardio day in one go.
+  await page.locator('[data-act="ex-add"]').click();
+  await page.selectOption('#edPick', 'alt_deadbug');
+  await page.check('[data-copy="B"]');
+  await page.check('[data-copy="cardio"]');
+  await sheetButton(page, 'Add to Day A');
+  await page.locator('#ex-alt_deadbug').waitFor();
+
+  await page.locator('[data-act="tab"][data-tab="cardio"]').click();
+  await page.locator('#ex-alt_deadbug .set-check').first().click();
+  await page.locator('[data-act="extra-toggle"][data-day="cardio"][data-k="steps"]').click();
+  await finishWorkout(page);
+  const last = await page.evaluate(() => JSON.parse(localStorage.getItem('recomp-training-log.v1')).sessions.slice(-1)[0]);
+  assert.equal(last.type, 'cardio');
+  assert.equal(last.ex[0].id, 'alt_deadbug');
+  assert.deepEqual(last.extra, ['steps']);
+
+  await page.reload();
+  await page.locator('.wordmark').waitFor();
+  await page.locator('[data-act="tab"][data-tab="B"]').click();
+  assert.equal(await page.locator('#ex-alt_deadbug').count(), 1);
+  await page.locator('[data-act="tab"][data-tab="C"]').click();
+  assert.equal(await page.locator('#ex-alt_deadbug').count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
