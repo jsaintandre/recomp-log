@@ -639,6 +639,7 @@ var DEFAULT_PROGRAM = {
    copy of the program, so each one is added to that copy once, at the end of
    its day, unless the day already has it. Removing it afterwards keeps it
    removed. Keys are never reused. */
+function liftKey(name) { return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/([^s])s$/, '$1'); }
 var PROGRAM_ADDS = [
   { key: 'u1-plank', day: 'U1', id: 'a6' },
   { key: 'u2-plank', day: 'U2', id: 'a6' }
@@ -753,6 +754,10 @@ var SUGGESTIONS = [
   { k: 'water', t: 'Water through the day, a bottle during the workout' },
   { k: 'sleep', t: '7–9 hours of sleep tonight' }
 ];
+/* The checklist shipped on 2026-11-30. Workouts before it never had one, so
+   the CSV leaves their checklist rows out rather than mark them all "no". */
+var CHECKLIST_SINCE = Date.UTC(2026, 10, 30, 15, 41);
+function extraName(k) { return k === 'cardio' ? 'Cardio' : k.charAt(0).toUpperCase() + k.slice(1); }
 function dayExtras(day) {
   var out = [];
   if (DAY_CARDIO[day]) out.push({ k: 'cardio', t: DAY_CARDIO[day] });
@@ -850,9 +855,12 @@ function normalizeState(s) {
     if (added.indexOf(a.key) >= 0) return;
     added.push(a.key);
     var l = out.program[a.day], def = null;
-    if (l.some(function (e) { return e.id === a.id; })) return;
     DEFAULT_PROGRAM[a.day].forEach(function (e) { if (e.id === a.id) def = e; });
-    if (def) l.push(normEx(def));
+    if (!def) return;
+    /* Skip it if the day already has it, or has one the person added
+       themselves under the same name, like "Planks" for "Plank". */
+    if (l.some(function (e) { return e.id === a.id || liftKey(e.name) === liftKey(def.name); })) return;
+    l.push(normEx(def));
   });
   out.settings.added = added;
   var sw = isObj(s.weights) ? s.weights : {};
@@ -1446,8 +1454,7 @@ function sessExLines(s) {
     return '<div class="sess-line"><span>' + esc(e.name) + '</span><span>' + load + esc(done.map(function (x) { return x.r; }).join(', ')) + (e.kind === 'time' ? ' sec' : '') + '</span></div>';
   }).join('');
   if (Array.isArray(s.extra) && s.extra.length) {
-    var names = { cardio: 'Cardio' }; SUGGESTIONS.forEach(function (x) { names[x.k] = x.k === 'steps' ? 'Steps' : x.k.charAt(0).toUpperCase() + x.k.slice(1); });
-    out += '<div class="sess-line"><span>Also done</span><span>' + esc(s.extra.map(function (k) { return names[k] || k; }).join(', ')) + '</span></div>';
+    out += '<div class="sess-line"><span>Also done</span><span>' + esc(s.extra.map(extraName).join(', ')) + '</span></div>';
   }
   return out;
 }
@@ -2524,11 +2531,17 @@ function exportCsv() {
       BODY.forEach(function (f) { if (f.k !== 'bw' && numOrNull(m[f.k]) != null) rows.push([m.date, 'Check-in', f.label, '', f.unit === 'lb' ? m[f.k] : '', f.unit === 'lb' ? '' : m[f.k] + (f.unit === '%' ? '%' : ' ' + f.unit), '', '']); });
       return;
     }
-    if (s.type === 'cardio') { rows.push([s.date, s.act ? 'Easy day' : 'Cardio', s.act ? (ACTIVITIES[s.act] || {}).name || 'Cardio' : '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', s.act ? (s.mob || 0) + '/' + MOBILITY.length + ' stretches' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']); if (!Array.isArray(s.ex)) return; }
+    var label = (DAY_META[s.day] ? DAY_META[s.day].label + ' ' + DAY_META[s.day].title : (s.type === 'cardio' ? (s.act ? 'Easy day' : 'Cardio') : 'Day ' + s.day)) + (s.deload ? ' (deload)' : '');
+    if (s.type === 'cardio') rows.push([s.date, s.act ? 'Easy day' : 'Cardio', s.act ? (ACTIVITIES[s.act] || {}).name || 'Cardio' : '12-3-30 incline walk', '', '', (s.minutes || 0) + ' min', s.act ? (s.mob || 0) + '/' + MOBILITY.length + ' stretches' : (Array.isArray(s.blocks) ? s.blocks.filter(Boolean).length : 0) + '/3 blocks', s.note || '']);
     (Array.isArray(s.ex) ? s.ex : []).forEach(function (e, ei) {
       (Array.isArray(e.sets) ? e.sets : []).forEach(function (x, i) {
-        rows.push([s.date, (DAY_META[s.day] ? DAY_META[s.day].label + ' ' + DAY_META[s.day].title : (s.type === 'cardio' ? (s.act ? 'Easy day' : 'Cardio') : 'Day ' + s.day)) + (s.deload ? ' (deload)' : ''), e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', ei === 0 && i === 0 ? (s.note || '') : '']);
+        rows.push([s.date, label, e.name, i + 1, e.w == null ? '' : e.w, x.r, x.d ? 'yes' : 'no', s.type !== 'cardio' && ei === 0 && i === 0 ? (s.note || '') : '']);
       });
+    });
+    /* The day's checklist: one row for each item, ticked or not. */
+    var ticked = Array.isArray(s.extra) ? s.extra : [];
+    if (s.extra || s.endedAt >= CHECKLIST_SINCE) dayExtras(s.day).forEach(function (it) {
+      rows.push([s.date, label, 'Checklist: ' + extraName(it.k), '', '', '', ticked.indexOf(it.k) >= 0 ? 'yes' : 'no', '']);
     });
   });
   if (rows.length === 1) { toast('Nothing logged yet.'); return; }

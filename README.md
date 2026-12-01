@@ -41,7 +41,7 @@ The cardio tab (12-3-30 or the easy day) takes exercises too, such as core or mo
 
 ## Cardio and suggestions
 
-Every day ends with a short checklist. On lift days, it starts with a suggested bit of cardio for that day, followed by daily suggestions: steps, protein, water and sleep. The cardio tab shows the suggestions too. These are optional. They don't count toward the set total, but they're saved with the workout.
+Every day ends with a short checklist. On lift days, it starts with a suggested bit of cardio for that day, followed by daily suggestions: steps, protein, water and sleep. The cardio tab shows the suggestions too. These are optional. They don’t count toward the set total, but they’re saved with the workout and show up in the CSV export.
 
 ## Exercise swaps
 
