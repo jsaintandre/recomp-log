@@ -493,3 +493,46 @@ test('supersets, copying to other days, easy-day exercises and daily suggestions
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+test('a lift the person already added under the same name is not added twice', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  await context.addInitScript(() => {
+    if (localStorage.getItem('recomp-training-log.v1')) return;
+    const own = { id: 'u1own', name: 'Planks', kind: 'bodyweight', sets: 2, min: 1, max: 40, rest: 90, inc: 5 };
+    const curl = { id: 'b5', name: 'Incline dumbbell curl', kind: 'dumbbell', sets: 2, min: 10, max: 15, rest: 60, inc: 5 };
+    localStorage.setItem('recomp-training-log.v1', JSON.stringify({
+      S: { v: 1, active: 'lifetime', program: { U1: [curl, own], U2: [curl] }, weights: {}, days: {}, settings: { introSeen: true } }
+    }));
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base);
+  await page.locator('[data-act="tab"][data-tab="U1"]').click();
+  assert.equal(await page.locator('#ex-u1own').count(), 1);
+  assert.equal(await page.locator('#ex-a6').count(), 0);
+  await page.locator('[data-act="tab"][data-tab="U2"]').click();
+  assert.equal(await page.locator('#ex-a6').count(), 1);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('the CSV export includes the day\'s checklist', async () => {
+  const { context, page, errors } = await open();
+  await page.locator('[data-act="tab"][data-tab="A"]').click();
+  await page.locator('[data-act="set-toggle"][data-ex="a1"][data-i="0"]').click();
+  await page.locator('[data-act="extra-toggle"][data-day="A"][data-k="cardio"]').click();
+  await page.locator('[data-act="extra-toggle"][data-day="A"][data-k="protein"]').click();
+  await finishWorkout(page);
+  await page.locator('[data-act="view"][data-view="settings"]').first().click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.data-acts [data-act="csv"]').click()]);
+  const rows = fs.readFileSync(await download.path(), 'utf8').split('\n');
+  const check = rows.filter((r) => /Checklist: /.test(r));
+  assert.equal(check.length, 5);
+  assert.ok(check.some((r) => /Checklist: Cardio,,,,yes/.test(r)));
+  assert.ok(check.some((r) => /Checklist: Protein,,,,yes/.test(r)));
+  assert.ok(check.some((r) => /Checklist: Sleep,,,,no/.test(r)));
+  assert.deepEqual(errors, []);
+  await context.close();
+});
